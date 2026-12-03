@@ -1,0 +1,4 @@
+com_whatsapp
+com_whatsapp_x2
+org_telegram_messenger
+com_google_android_gm

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Header of an opened group, its own slim box above the messages (iPhone):
+     WhatsApp ........................ [Show less] [x] -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/head_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="10dp">
+
+    <TextView
+        android:id="@+id/one_app"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/one_less"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:background="@drawable/pill"
+        android:gravity="center"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="Show less"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/one_clear_all"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/pill"
+        android:gravity="center"
+        android:minWidth="32dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="✕"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification"
+        android:textSize="13sp" />
+</LinearLayout>

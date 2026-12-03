@@ -1,0 +1,68 @@
+# keys and secrets
+*.key
+*.pem
+*.jks
+*.keystore
+key.properties
+local.properties
+secrets*.toml
+!secrets*.example.toml
+*token*.json
+*client_secret*.json
+.env
+.env.*
+!.env.example
+kit/local.env
+google-services.json
+
+# maintainer's working notes and personal data
+COST-REPORT*
+*.bak
+*.bak-*
+*.bak*
+.claude/settings.local.json
+.claude/hooks/*
+!.claude/hooks/notes_sync.py
+# screenshots and test captures show real notifications
+LatestFirst/screens/
+LatestFirst/demo/
+kit/t/shots/
+kit/t/n.txt
+kit/ui.txt
+kit/spamtest/
+kit/bak_*/
+kit/t/test_helpers_apps.txt
+logs/
+*.log
+
+# build output
+build/
+dist/
+out/
+obj/
+bin/
+*.apk
+*.zip
+*.exe
+*.crx
+__pycache__/
+*.pyc
+.gradle/
+.idea/
+*.iml
+
+# re-downloadable
+.venv/
+venv/
+node_modules/
+models/
+sdk/
+/tools/*
+!/tools/publish_public.py
+!/tools/cloud_setup.py
+!/tools/test_*.py
+.wrangler/
+
+# release attachments live here, not in git
+apk/
+ci-out/

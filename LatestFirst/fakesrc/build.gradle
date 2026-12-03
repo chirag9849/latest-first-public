@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+// TEST ONLY: test apps that post sample notifications under their own package names.
+android {
+    namespace 'app.lftest'
+    compileSdk 35
+    buildToolsVersion '35.0.1'
+    defaultConfig {
+        minSdk 31
+        targetSdk 30
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    flavorDimensions 'app'
+    productFlavors {
+        // Phone tests (own package names, never the real apps'):
+        tchat { dimension 'app'; applicationId 'app.lftest.chat'; resValue 'string', 'app_name', 'LF Test' }
+        tnews { dimension 'app'; applicationId 'app.lftest.news'; resValue 'string', 'app_name', 'LF News' }
+    }
+    sourceSets {
+        tchat { res.srcDirs = ['flavors/tchat/res'] }
+        tnews { res.srcDirs = ['flavors/tnews/res'] }
+    }
+}

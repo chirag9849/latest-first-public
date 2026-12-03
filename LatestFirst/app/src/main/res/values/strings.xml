@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Latest First</string>
+    <string name="channel_name">New notifications</string>
+    <string name="channel_desc">Your notifications, newest on top. Only genuinely new ones make a sound or vibrate.</string>
+    <string name="you">You</string>
+    <string name="shade_helper_name">Latest First: tap to open stacks</string>
+    <string name="shade_helper_desc">Lets a tap on a notification stack spread it out, like on iPhone. It only looks at the notification shade, and only when you tap a stack.</string>
+</resources>

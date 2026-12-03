@@ -1,0 +1,65 @@
+﻿name: Build APK
+# Only on code pushes to main (about 3 billed minutes) or by hand. Notes and docs pushes run nothing.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - '.claude/**'
+      - 'docs/**'
+      - 'RULES.md'
+      - 'PROGRESS.md'
+      - 'LOG.md'
+      - 'HANDOFF*.md'
+      - 'LATER.md'
+      - 'IDEAS.md'
+      - 'PENDING.md'
+      - 'CLAUDE.md'
+      - 'LatestFirst/SESSION_NOTES.md'
+      - 'LatestFirst/USB_FIX.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: LatestFirst
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      # Extra jobs and steps added for the public copy run free on the public repo; on the private repo
+      # (Actions minutes nearly used up) they run only by hand.
+      - name: Unit tests (spam rules, made-up notifications)
+        if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+        run: gradle :app:testDebugUnitTest --no-daemon
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LatestFirst-apk
+          path: LatestFirst/app/build/outputs/apk/debug/*.apk
+
+  tools:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install gitleaks (the publish tool's tests use it)
+        run: sudo apt-get update -q && sudo apt-get install -y -q gitleaks
+      - name: Helper tool tests
+        run: python -m unittest discover -s tools -v

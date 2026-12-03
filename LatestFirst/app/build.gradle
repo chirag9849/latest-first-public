@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.latestfirst'
+    compileSdk 35
+    buildToolsVersion '35.0.1'
+
+    defaultConfig {
+        applicationId 'app.latestfirst'
+        minSdk 31
+        targetSdk 30 // lets cards use the full notification width (Android 12+ forces a frame on newer targets)
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    lint {
+        // targetSdk 30 is on purpose (see defaultConfig). The app is not on Google Play, so
+        // Play's minimum target level must not stop a release build.
+        disable 'ExpiredTargetSdkVersion'
+    }
+}
+
+dependencies {
+    // Plain-Java checks of the spam rules on made-up notifications: gradle :app:testDebugUnitTest
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,0 +1,10 @@
+Third-party app icons
+
+The folders under LatestFirst/proxy/flavors/ hold the icons of other companies' apps
+(for example WhatsApp, Gmail and Spotify). A helper app needs the icon of the app it
+stands for, so that Android shows the right logo on its notifications.
+
+These icons and the app names are trademarks of their owners. They are not part of
+this project's MIT licence and are not licensed to you by this project. They are
+included only so that the helper apps build. If you share builds of the helper apps,
+check that you are allowed to use these marks.

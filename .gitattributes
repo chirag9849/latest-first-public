@@ -1,0 +1,12 @@
+# Line endings: bash rejects scripts with Windows line endings (CRLF), so these stay LF
+# even in a Windows checkout (Git for Windows defaults to core.autocrlf=true).
+*.sh text eol=lf
+kit/rollout.txt text eol=lf
+# Copied to kit/local.env and sourced by bash: a CR would end up inside TOOLS and SERIAL.
+kit/local.env.example text eol=lf
+LatestFirst/proxy/apps.txt text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

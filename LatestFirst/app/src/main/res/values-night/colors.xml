@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark shade -->
+    <color name="stack_edge">#40FFFFFF</color>
+    <color name="stack_edge2">#24FFFFFF</color>
+    <color name="row_bg">#14FFFFFF</color>
+    <color name="card_front">#1AFFFFFF</color>
+    <color name="card_behind1">#2EFFFFFF</color>
+    <color name="card_behind2">#1CFFFFFF</color>
+    <!-- Closed stack (dark): newest card brightest, cards behind fainter -->
+    <color name="stack_front">#24FFFFFF</color>
+    <color name="stack_back1">#17FFFFFF</color>
+    <color name="stack_back2">#0DFFFFFF</color>
+</resources>

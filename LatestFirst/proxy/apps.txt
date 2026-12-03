@@ -1,0 +1,190 @@
+com_whatsapp|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_w4b|WhatsApp Business|com.whatsapp.w4b|adaptive
+com_et_reader_activities|ET|com.et.reader.activities|legacy
+com_divum_MoneyControl|Moneycontrol|com.divum.MoneyControl|adaptive
+com_cnbc_client|CNBC|com.cnbc.client|adaptive
+com_microsoft_office_outlook|Outlook|com.microsoft.office.outlook|adaptive
+com_google_android_gm|Gmail|com.google.android.gm|adaptive
+org_telegram_messenger|Telegram|org.telegram.messenger|adaptive
+com_instagram_android|Instagram|com.instagram.android|adaptive
+com_linkedin_android|LinkedIn|com.linkedin.android|adaptive
+com_openai_chatgpt|ChatGPT|com.openai.chatgpt|adaptive
+com_truecaller|Truecaller|com.truecaller|adaptive
+com_brainrot_android|BrainPal|com.brainrot.android|adaptive
+io_heckel_ntfy|ntfy|io.heckel.ntfy|adaptive
+com_google_android_apps_tasks|Tasks|com.google.android.apps.tasks|adaptive
+com_llamalab_automate|Automate|com.llamalab.automate|adaptive
+com_google_android_apps_messaging|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_calendar|Calendar|com.google.android.calendar|adaptive
+com_google_android_apps_maps|Maps|com.google.android.apps.maps|adaptive
+com_application_zomato|Zomato|com.application.zomato|adaptive
+com_android_incallui|Phone|com.android.incallui|legacy
+com_oneplus_deskclock|Clock|com.oneplus.deskclock|legacy
+com_android_contacts|Contacts|com.android.contacts|legacy
+com_google_android_contacts|Contacts|com.google.android.contacts|adaptive
+com_oplus_battery|Battery|com.oplus.battery|legacy
+com_oplus_phonemanager|Phone Manager|com.oplus.phonemanager|legacy
+com_android_settings|Settings|com.android.settings|adaptive
+com_android_providers_downloads|Download Manager|com.android.providers.downloads|legacy
+com_android_server_telecom|Call Management|com.android.server.telecom|legacy
+com_google_android_apps_safetyhub|Personal Safety|com.google.android.apps.safetyhub|adaptive
+com_sony_songpal_mdr|Sound Connect|com.sony.songpal.mdr|adaptive
+com_oplus_themestore|Theme Store|com.oplus.themestore|legacy
+com_spotify_music|Spotify|com.spotify.music|adaptive
+com_valvesoftware_android_steam_community|Steam|com.valvesoftware.android.steam.community|adaptive
+com_shazam_android|Shazam|com.shazam.android|adaptive
+com_digilocker_android|Digilocker|com.digilocker.android|legacy
+com_google_android_apps_tachyon|Meet|com.google.android.apps.tachyon|adaptive
+com_wizconnected_wiz2|WiZ V2|com.wizconnected.wiz2|adaptive
+com_Splitwise_SplitwiseMobile|Splitwise|com.Splitwise.SplitwiseMobile|adaptive
+org_digiyatra_org|Digi Yatra|org.digiyatra.org|adaptive
+com_grofers_customerapp|Blinkit|com.grofers.customerapp|adaptive
+com_microsoft_teams|Teams|com.microsoft.teams|adaptive
+com_whatsapp_x2|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x3|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x4|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x5|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x6|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x7|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x8|WhatsApp|com.whatsapp|adaptive
+com_whatsapp_x9|WhatsApp|com.whatsapp|adaptive
+com_et_reader_activities_x2|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x3|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x4|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x5|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x6|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x7|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x8|ET|com.et.reader.activities|legacy
+com_et_reader_activities_x9|ET|com.et.reader.activities|legacy
+com_divum_MoneyControl_x2|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x3|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x4|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x5|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x6|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x7|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x8|Moneycontrol|com.divum.MoneyControl|adaptive
+com_divum_MoneyControl_x9|Moneycontrol|com.divum.MoneyControl|adaptive
+com_cnbc_client_x2|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x3|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x4|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x5|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x6|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x7|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x8|CNBC|com.cnbc.client|adaptive
+com_cnbc_client_x9|CNBC|com.cnbc.client|adaptive
+com_microsoft_office_outlook_x2|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x3|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x4|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x5|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x6|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x7|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x8|Outlook|com.microsoft.office.outlook|adaptive
+com_microsoft_office_outlook_x9|Outlook|com.microsoft.office.outlook|adaptive
+com_google_android_gm_x2|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x3|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x4|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x5|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x6|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x7|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x8|Gmail|com.google.android.gm|adaptive
+com_google_android_gm_x9|Gmail|com.google.android.gm|adaptive
+org_telegram_messenger_x2|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x3|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x4|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x5|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x6|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x7|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x8|Telegram|org.telegram.messenger|adaptive
+org_telegram_messenger_x9|Telegram|org.telegram.messenger|adaptive
+com_google_android_apps_messaging_x2|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x3|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x4|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x5|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x6|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x7|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x8|Messages|com.google.android.apps.messaging|adaptive
+com_google_android_apps_messaging_x9|Messages|com.google.android.apps.messaging|adaptive
+com_microsoft_teams_x2|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x3|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x4|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x5|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x6|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x7|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x8|Teams|com.microsoft.teams|adaptive
+com_microsoft_teams_x9|Teams|com.microsoft.teams|adaptive
+com_linkedin_android_x2|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x3|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x4|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x5|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x6|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x7|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x8|LinkedIn|com.linkedin.android|adaptive
+com_linkedin_android_x9|LinkedIn|com.linkedin.android|adaptive
+com_openai_chatgpt_x2|ChatGPT|com.openai.chatgpt|adaptive
+com_openai_chatgpt_x3|ChatGPT|com.openai.chatgpt|adaptive
+com_openai_chatgpt_x4|ChatGPT|com.openai.chatgpt|adaptive
+com_openai_chatgpt_x5|ChatGPT|com.openai.chatgpt|adaptive
+com_brainrot_android_x2|BrainPal|com.brainrot.android|adaptive
+com_brainrot_android_x3|BrainPal|com.brainrot.android|adaptive
+com_brainrot_android_x4|BrainPal|com.brainrot.android|adaptive
+com_brainrot_android_x5|BrainPal|com.brainrot.android|adaptive
+io_heckel_ntfy_x2|ntfy|io.heckel.ntfy|adaptive
+io_heckel_ntfy_x3|ntfy|io.heckel.ntfy|adaptive
+io_heckel_ntfy_x4|ntfy|io.heckel.ntfy|adaptive
+io_heckel_ntfy_x5|ntfy|io.heckel.ntfy|adaptive
+com_google_android_apps_tasks_x2|Tasks|com.google.android.apps.tasks|adaptive
+com_google_android_apps_tasks_x3|Tasks|com.google.android.apps.tasks|adaptive
+com_google_android_apps_tasks_x4|Tasks|com.google.android.apps.tasks|adaptive
+com_google_android_apps_tasks_x5|Tasks|com.google.android.apps.tasks|adaptive
+com_google_android_calendar_x2|Calendar|com.google.android.calendar|adaptive
+com_google_android_calendar_x3|Calendar|com.google.android.calendar|adaptive
+com_google_android_calendar_x4|Calendar|com.google.android.calendar|adaptive
+com_google_android_calendar_x5|Calendar|com.google.android.calendar|adaptive
+com_google_android_apps_maps_x2|Maps|com.google.android.apps.maps|adaptive
+com_google_android_apps_maps_x3|Maps|com.google.android.apps.maps|adaptive
+com_google_android_apps_maps_x4|Maps|com.google.android.apps.maps|adaptive
+com_google_android_apps_maps_x5|Maps|com.google.android.apps.maps|adaptive
+com_google_android_contacts_x2|Contacts|com.google.android.contacts|adaptive
+com_google_android_contacts_x3|Contacts|com.google.android.contacts|adaptive
+com_google_android_contacts_x4|Contacts|com.google.android.contacts|adaptive
+com_google_android_contacts_x5|Contacts|com.google.android.contacts|adaptive
+com_google_android_apps_safetyhub_x2|Personal Safety|com.google.android.apps.safetyhub|adaptive
+com_google_android_apps_safetyhub_x3|Personal Safety|com.google.android.apps.safetyhub|adaptive
+com_google_android_apps_safetyhub_x4|Personal Safety|com.google.android.apps.safetyhub|adaptive
+com_google_android_apps_safetyhub_x5|Personal Safety|com.google.android.apps.safetyhub|adaptive
+com_sony_songpal_mdr_x2|Sound Connect|com.sony.songpal.mdr|adaptive
+com_sony_songpal_mdr_x3|Sound Connect|com.sony.songpal.mdr|adaptive
+com_sony_songpal_mdr_x4|Sound Connect|com.sony.songpal.mdr|adaptive
+com_sony_songpal_mdr_x5|Sound Connect|com.sony.songpal.mdr|adaptive
+com_spotify_music_x2|Spotify|com.spotify.music|adaptive
+com_spotify_music_x3|Spotify|com.spotify.music|adaptive
+com_spotify_music_x4|Spotify|com.spotify.music|adaptive
+com_spotify_music_x5|Spotify|com.spotify.music|adaptive
+com_valvesoftware_android_steam_community_x2|Steam|com.valvesoftware.android.steam.community|adaptive
+com_valvesoftware_android_steam_community_x3|Steam|com.valvesoftware.android.steam.community|adaptive
+com_valvesoftware_android_steam_community_x4|Steam|com.valvesoftware.android.steam.community|adaptive
+com_valvesoftware_android_steam_community_x5|Steam|com.valvesoftware.android.steam.community|adaptive
+com_shazam_android_x2|Shazam|com.shazam.android|adaptive
+com_shazam_android_x3|Shazam|com.shazam.android|adaptive
+com_shazam_android_x4|Shazam|com.shazam.android|adaptive
+com_shazam_android_x5|Shazam|com.shazam.android|adaptive
+com_google_android_apps_tachyon_x2|Meet|com.google.android.apps.tachyon|adaptive
+com_google_android_apps_tachyon_x3|Meet|com.google.android.apps.tachyon|adaptive
+com_google_android_apps_tachyon_x4|Meet|com.google.android.apps.tachyon|adaptive
+com_google_android_apps_tachyon_x5|Meet|com.google.android.apps.tachyon|adaptive
+com_wizconnected_wiz2_x2|WiZ V2|com.wizconnected.wiz2|adaptive
+com_wizconnected_wiz2_x3|WiZ V2|com.wizconnected.wiz2|adaptive
+com_wizconnected_wiz2_x4|WiZ V2|com.wizconnected.wiz2|adaptive
+com_wizconnected_wiz2_x5|WiZ V2|com.wizconnected.wiz2|adaptive
+com_Splitwise_SplitwiseMobile_x2|Splitwise|com.Splitwise.SplitwiseMobile|adaptive
+com_Splitwise_SplitwiseMobile_x3|Splitwise|com.Splitwise.SplitwiseMobile|adaptive
+com_Splitwise_SplitwiseMobile_x4|Splitwise|com.Splitwise.SplitwiseMobile|adaptive
+com_Splitwise_SplitwiseMobile_x5|Splitwise|com.Splitwise.SplitwiseMobile|adaptive
+org_digiyatra_org_x2|Digi Yatra|org.digiyatra.org|adaptive
+org_digiyatra_org_x3|Digi Yatra|org.digiyatra.org|adaptive
+org_digiyatra_org_x4|Digi Yatra|org.digiyatra.org|adaptive
+org_digiyatra_org_x5|Digi Yatra|org.digiyatra.org|adaptive
+com_grofers_customerapp_x2|Blinkit|com.grofers.customerapp|adaptive
+com_grofers_customerapp_x3|Blinkit|com.grofers.customerapp|adaptive
+com_grofers_customerapp_x4|Blinkit|com.grofers.customerapp|adaptive
+com_grofers_customerapp_x5|Blinkit|com.grofers.customerapp|adaptive

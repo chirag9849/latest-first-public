@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+// One helper app per line of apps.txt:  suffix|label|source package|icon kind
+def helpers = file('apps.txt').readLines().findAll { it.trim() }.collect { it.split('\\|') }
+
+android {
+    namespace 'app.latestfirst.proxy'
+    compileSdk 35
+    buildToolsVersion '35.0.1'
+
+    defaultConfig {
+        minSdk 31
+        targetSdk 30 // lets cards use the full notification width (Android 12+ forces a frame on newer targets)
+        versionCode 4
+        versionName '1.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    flavorDimensions 'app'
+    productFlavors {
+        helpers.each { h ->
+            create(h[0]) {
+                dimension 'app'
+                applicationId "app.latestfirst.p.${h[0]}"
+                resValue 'string', 'app_name', h[1]
+            }
+        }
+    }
+
+    sourceSets {
+        helpers.each { h ->
+            getByName(h[0]) {
+                // Extra helpers of the same app ("com_whatsapp_x2"...) carry that app's own logo.
+                res.srcDirs = ["flavors/${h[0].replaceAll('_x[0-9]+$', '')}/res"]
+            }
+        }
+    }
+}
