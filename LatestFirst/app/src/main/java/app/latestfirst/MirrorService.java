@@ -142,6 +142,8 @@ public class MirrorService extends NotificationListenerService {
                 android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
                 long now = android.os.SystemClock.uptimeMillis();
                 if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && Poster.anyOpen()) Poster.foldAll(ctx);
+                // A stack that folded while the screen was off: newer stacks go back above it.
+                if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) Poster.screenOn(ctx);
                 if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && !pendingRedraw.isEmpty()) {
                     handler.removeCallbacks(redrawNow);
                     handler.postDelayed(redrawNow, 400);

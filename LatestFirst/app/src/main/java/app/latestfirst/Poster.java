@@ -227,17 +227,15 @@ final class Poster {
 
     /** Returns true once the card is definitely showing. */
     static boolean postCard(Context ctx, String cardKey, boolean alert) {
-        // A new message must land on top. While the lock screen or the shade is on screen, Android
-        // never moves an existing card (it keeps rows still while you look), so then the card is
-        // posted as a new copy. With the screen off, an in-place update is enough: Android re-sorts
-        // by time before you look again, and there's no extra add/remove animation.
-        boolean screenOn = true;
-        android.os.PowerManager pm = ctx.getSystemService(android.os.PowerManager.class);
-        if (pm != null) screenOn = pm.isInteractive();
+        // A new message must land on top, so it goes up as a new copy. Until 24 Dec a message that
+        // came with the screen off was updated in place, on the idea that Android re-sorts by time
+        // before you look. It doesn't on his phone: such a card said "now" but sat lower down
+        // (his report, 24 Dec). An in-place update wakes the screen just the same, so a new copy
+        // costs nothing extra.
         // Already the newest thing in the shade (nothing else posted since its last fresh copy): an
         // in-place update keeps it on top, buzzes the same, and spares the remove/add animation.
         boolean onTop = cardKey.equals(topCard);
-        return postCard(ctx, cardKey, alert, alert && screenOn && !onTop);
+        return postCard(ctx, cardKey, alert, alert && !onTop);
     }
 
     /** The card that was posted fresh most recently, while nothing else has been posted since. */
@@ -410,6 +408,10 @@ final class Poster {
             if (oldOverride != null) idOverride.put(cardKey, oldOverride);
         }
         if (ok && fresh) topCard = cardKey;
+        // A new message on another card that was updated in place: that card may now be above the
+        // one we last posted fresh. Not sure any more. (Since 24 Dec only a top card is updated in
+        // place for a new message, so this is a safety net.)
+        else if (ok && alert && !cardKey.equals(topCard)) topCard = null;
         if (ok && alert) Buzz.expect(proxy == null ? ctx.getPackageName() : proxy, id);
         if (ok && fresh && id != oldId) {
             // The phone takes ~0.1 s to draw a new post but removes instantly: keep the old copy
@@ -424,6 +426,9 @@ final class Poster {
         if (ok && openIds.containsKey(cardKey)) {
             final java.util.LinkedHashSet<Integer> boxes = openIds.remove(cardKey);
             boxIds.remove(cardKey);
+            // The stack went back as a new notification (it was not its own bottom box): it landed
+            // on top, above newer cards. Put those back above it (strict time order, 24 Dec).
+            if (!boxes.contains(id)) orderAfterFold(ctx, cardKey);
             if (fresh) {
                 final String px2 = proxy;
                 final Context app2 = ctx.getApplicationContext();
@@ -569,9 +574,11 @@ final class Poster {
 
     /** Opened group: each message as its own notification, newest on top. */
     private static boolean postOpen(Context ctx, String cardKey, List<Item> all, String proxy, String channel, String buzzKey) {
+        // Known to be the top card? Only then may it open in place (see OpenPlace).
+        boolean onTop = cardKey.equals(topCard);
         topCard = null; // boxes go up as new notifications
         List<String> fam = Proxies.family(ctx, sourceOfCard(cardKey));
-        if (fam.size() >= 3) return postOpenFamily(ctx, cardKey, all, proxy, fam, buzzKey);
+        if (fam.size() >= 3) return postOpenFamily(ctx, cardKey, all, proxy, fam, buzzKey, onTop);
         int n = Math.min(MAX_OPEN, all.size());
         int rest = all.size() - n;
         long base = all.get(0).time();
@@ -582,7 +589,9 @@ final class Poster {
         // ~10 s, so the oldest message would sit above everything. Then every box is new.
         final int cardNow = cardId(cardKey);
         Long alerted = lastAlertAt.get(cardKey);
-        boolean adopt = first && (alerted == null || android.os.SystemClock.uptimeMillis() - alerted > 11_000);
+        // A stack lower in the shade is not adopted either: its new boxes would land on top and
+        // leave it behind, with other apps' cards in between (the split stack).
+        boolean adopt = OpenPlace.stackBecomesBottomBox(first, 0, alerted, android.os.SystemClock.uptimeMillis(), onTop);
         if (prev == null) prev = new java.util.LinkedHashMap<>();
         java.util.LinkedHashMap<String, Integer> next = new java.util.LinkedHashMap<>();
         boolean ok = false;
@@ -669,7 +678,7 @@ final class Poster {
      * pages to the next messages.
      */
     private static boolean postOpenFamily(Context ctx, String cardKey, List<Item> all, String proxy,
-                                          List<String> fam, String buzzKey) {
+                                          List<String> fam, String buzzKey, boolean onTop) {
         java.util.LinkedHashMap<String, Integer> prev = boxIds.get(cardKey);
         boolean first = prev == null || prev.isEmpty();
         if (prev == null) prev = new java.util.LinkedHashMap<>();
@@ -688,7 +697,7 @@ final class Poster {
         // page unless it just buzzed, and stays it for as long as the group is open.
         java.util.List<Integer> slots = new java.util.ArrayList<>(prev.values());
         boolean bottomOnMain = positional ? slots.contains(cardNow) : prev.containsValue(cardNow)
-                || (off == 0 && first && (alerted == null || android.os.SystemClock.uptimeMillis() - alerted > 11_000));
+                || OpenPlace.stackBecomesBottomBox(first, off, alerted, android.os.SystemClock.uptimeMillis(), onTop);
         int cap = Math.max(1, extras.size() - 1 + (bottomOnMain ? 1 : 0)); // one extra keeps the header
         // The last page is a full one (it repeats a few newer messages): no box is removed, so
         // nothing moves and the older ones appear in the bottom boxes, where the tap was. A page
@@ -1490,7 +1499,8 @@ final class Poster {
         if ("clearall".equals(state)) {
             askClear.remove(cardKey);
             s.viewState.remove(cardKey);
-            for (Store.Conv c : convsOfCard(s, cardKey)) s.convs.remove(c.key);
+            // Remember every message as cleared, like a swipe does: the app's next re-send must not bring them back.
+            s.clearConvs(convsOfCard(s, cardKey));
             cancelCard(app0, cardKey);
             return;
         }
@@ -1631,9 +1641,46 @@ final class Poster {
      * (oldest first): they land back above it and the shade stays in time order.
      */
     static void keepOrder(Context ctx, String cardKey) {
-        // The shade sorts by each notification's time ("when"), which the boxes already carry, so
-        // re-posting the newer stacks isn't needed (and made the list jump). Kept switchable.
-        if (!ctx.getSharedPreferences("lf_style", Context.MODE_PRIVATE).getBoolean("keep_order", false)) return;
+        // Off from late Nov to 24 Dec, on the idea that the shade sorts by "when". But the phone has
+        // also been seen putting new posts on top (the 30 Nov split stack), and since the split-stack
+        // fix a stack opened lower down goes up as new boxes, above newer cards, and stays
+        // there after folding. He chose strict time order, accepting a short rearrange.
+        // Pref "keep_order" = false rolls back.
+        if (!ctx.getSharedPreferences("lf_style", Context.MODE_PRIVATE).getBoolean("keep_order", true)) return;
+        if (ordering) return; // a re-post below folding another group: the outer pass covers it
+        ordering = true;
+        try {
+            keepOrderNow(ctx, cardKey);
+        } finally {
+            ordering = false;
+        }
+    }
+
+    private static boolean ordering;
+
+    /** Folded with the screen off: the stacks wait for the screen (a post now would wake it). */
+    private static final java.util.LinkedHashSet<String> orderPending = new java.util.LinkedHashSet<>();
+
+    private static void orderAfterFold(Context ctx, String cardKey) {
+        android.os.PowerManager pm = ctx.getSystemService(android.os.PowerManager.class);
+        if (pm == null || pm.isInteractive()) keepOrder(ctx, cardKey);
+        else orderPending.add(cardKey);
+    }
+
+    /** Screen on: newer stacks go back above any stack that folded while it was off. */
+    static void screenOn(Context ctx) {
+        if (orderPending.isEmpty()) return;
+        HashMap<String, Long> times = cardTimes(Store.get(ctx));
+        String oldest = null;
+        for (String k : orderPending) {
+            Long t = times.get(k);
+            if (t != null && (oldest == null || t < times.get(oldest))) oldest = k;
+        }
+        orderPending.clear();
+        if (oldest != null) keepOrder(ctx, oldest); // re-posts every newer stack, the other folded ones too
+    }
+
+    private static void keepOrderNow(Context ctx, String cardKey) {
         Store s = Store.get(ctx);
         HashMap<String, Long> times = cardTimes(s);
         Long mine = times.get(cardKey);
@@ -1914,11 +1961,20 @@ final class Poster {
         return Math.max(2, Math.min(12, n));
     }
 
-    private static final HashMap<String, Boolean> logoCompare = new HashMap<>();
+    private static final HashMap<Object, Boolean> logoCompare = new HashMap<>();
+
+    /**
+     * What to remember an icon by. The text of a resource icon names its package and id, so it is
+     * exact. A picture's text holds only its size ("Icon(typ=BITMAP size=256x256)"), so two different
+     * pictures of one app would share one answer: those are remembered by the icon object itself.
+     */
+    private static Object iconKey(String pkg, Icon icon) {
+        return icon.getType() == Icon.TYPE_RESOURCE ? pkg + "|" + icon : icon;
+    }
 
     /** True when a notification's picture is just the app's own logo (compares tiny renders). */
     private static boolean sameAsLogo(Context ctx, Icon pic, String pkg) {
-        String k = pkg + "|" + pic.toString();
+        Object k = iconKey(pkg, pic);
         Boolean cached = logoCompare.get(k);
         if (cached != null) return cached;
         boolean same = false;
@@ -1940,6 +1996,7 @@ final class Poster {
             }
         } catch (Exception ignored) {
         }
+        if (logoCompare.size() > 100) logoCompare.clear();
         logoCompare.put(k, same);
         return same;
     }
@@ -2227,7 +2284,7 @@ final class Poster {
         return head.messaging ? chatText(head, 4000) : appText(list);
     }
 
-    private static final HashMap<String, Icon> smallIcons = new HashMap<>();
+    private static final HashMap<Object, Icon> smallIcons = new HashMap<>();
 
     /**
      * The original app's own status-bar icon (WhatsApp's phone bubble, Gmail's envelope ...),
@@ -2236,7 +2293,7 @@ final class Poster {
     private static Icon sourceSmallIcon(Context ctx, Store.Conv head) {
         Icon fallback = Icon.createWithResource(ctx, R.drawable.ic_notif);
         if (head.smallIcon == null) return fallback;
-        String k = head.pkg + "|" + head.smallIcon.toString();
+        Object k = iconKey(head.pkg, head.smallIcon);
         Icon cached = smallIcons.get(k);
         if (cached != null) return cached;
         Icon out = fallback;
@@ -2252,6 +2309,7 @@ final class Poster {
             }
         } catch (Exception ignored) {
         }
+        if (smallIcons.size() > 200) smallIcons.clear();
         smallIcons.put(k, out);
         return out;
     }
