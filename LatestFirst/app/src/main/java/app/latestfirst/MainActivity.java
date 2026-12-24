@@ -165,6 +165,8 @@ public class MainActivity extends Activity {
                 Spam.on(this), on -> Spam.setOn(this, on));
         button("See hidden spam (" + Spam.log(this).size() + ")", () -> startActivity(new Intent(this, SpamActivity.class)));
 
+        if (Updater.available()) updates();
+
         space(20);
         text("Apps", 19, true);
         text("Apps appear here after they send a notification. Calls, alarms, music, maps, downloads and OTP codes "
@@ -184,6 +186,56 @@ public class MainActivity extends Activity {
             } catch (RuntimeException ignored) {
             }
         }
+    }
+
+    /** Updates from the phone itself: key, one-time install switch, status, check now. */
+    private void updates() {
+        space(20);
+        text("Updates", 19, true);
+        text("Installed: lf" + BuildConfig.VERSION_CODE + ". New versions come from your private GitHub releases, "
+                + "checked once a day; you get a notification when one is ready.", 14, false);
+        boolean key = Updater.hasKey(this);
+        step("Update key", key,
+                "A read-only GitHub key for the latest-first repo. It stays on this phone only.",
+                "Paste key", this::askKey);
+        if (key) {
+            boolean canInstall = getPackageManager().canRequestPackageInstalls();
+            step("Allow installing updates", canInstall,
+                    "One-time Android switch so Latest First can install its own updates (you still confirm each one).",
+                    "Open settings", () -> open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()))));
+            text(Updater.status(this), 14, false);
+            if (Updater.pending(this) != null) button("Install the update now", () -> startActivity(new Intent(this, UpdateActivity.class)));
+            button("Check for updates now", () -> {
+                android.widget.Toast.makeText(this, "Checking...", android.widget.Toast.LENGTH_SHORT).show();
+                Updater.check(this, true, msg -> runOnUiThread(() -> {
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                    if (!isFinishing()) build();
+                }));
+            });
+            button("Change key", this::askKey);
+        }
+    }
+
+    private void askKey() {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setHint("github_pat_...");
+        e.setSingleLine(true);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Update key")
+                .setMessage("Paste the GitHub key (fine-grained, only the latest-first repo, Contents: read-only).")
+                .setView(e)
+                .setPositiveButton("Save", (d, w) -> {
+                    Updater.setKey(this, e.getText().toString());
+                    build();
+                    if (Updater.hasKey(this)) Updater.check(this, true, msg -> runOnUiThread(() -> {
+                        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                        if (!isFinishing()) build();
+                    }));
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // ---------------------------------------------------------------- tiny view helpers

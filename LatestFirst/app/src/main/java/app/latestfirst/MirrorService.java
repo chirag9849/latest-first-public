@@ -144,6 +144,8 @@ public class MirrorService extends NotificationListenerService {
                 if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && Poster.anyOpen()) Poster.foldAll(ctx);
                 // A stack that folded while the screen was off: newer stacks go back above it.
                 if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) Poster.screenOn(ctx);
+                // Updates from the phone: at most one check a day, and only with the key set.
+                if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) Updater.maybeCheck(ctx);
                 if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && !pendingRedraw.isEmpty()) {
                     handler.removeCallbacks(redrawNow);
                     handler.postDelayed(redrawNow, 400);
