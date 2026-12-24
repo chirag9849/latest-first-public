@@ -188,3 +188,4 @@ com_grofers_customerapp_x2|Blinkit|com.grofers.customerapp|adaptive
 com_grofers_customerapp_x3|Blinkit|com.grofers.customerapp|adaptive
 com_grofers_customerapp_x4|Blinkit|com.grofers.customerapp|adaptive
 com_grofers_customerapp_x5|Blinkit|com.grofers.customerapp|adaptive
+com_anthropic_claude|Claude|com.anthropic.claude|adaptive
