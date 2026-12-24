@@ -13,7 +13,7 @@ android {
         targetSdk 30 // lets cards use the full notification width (Android 12+ forces a frame on newer targets)
         // The build number (lf23 = 23). Raise it by one for every build that goes to the phone: the phone's
         // updater offers a release only when its number is higher (kit/release_update.sh checks it).
-        versionCode 23
+        versionCode 25
         versionName '0.1.0'
         // Where the phone looks for updates (private releases, read with the key pasted in Settings > Updates).
         // Empty = no updater (the public copy).

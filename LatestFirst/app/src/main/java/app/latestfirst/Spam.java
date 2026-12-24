@@ -185,6 +185,32 @@ final class Spam {
         return e;
     }
 
+    /**
+     * A Moneycontrol or ET notice whose text Android hid as "sensitive" (owner's choice, 25 Dec 2026):
+     * these apps send no real codes, and ET's "Profit Booked..." trade pushes arrive this way. Returns
+     * its spam entry, or null to leave it with the phone. "Not spam" on one allows all of that app's.
+     */
+    static Entry hiddenByAndroid(Context ctx, StatusBarNotification sbn) {
+        String pkg = sbn.getPackageName();
+        if (!on(ctx) || SpamRules.appKind(pkg) != SpamRules.Kind.PUBLISHER) return null;
+        String allowKey = "t|" + pkg + "|hidden by Android";
+        if (allowed(ctx, allowKey)) return null;
+        Notification n = sbn.getNotification();
+        CharSequence tt = n.extras.getCharSequence(Notification.EXTRA_TITLE);
+        Entry e = new Entry();
+        e.time = System.currentTimeMillis();
+        e.id = Long.toString(e.time, 36) + Integer.toHexString(sbn.getKey().hashCode() & 0xfff);
+        e.pkg = pkg;
+        e.title = tt == null ? "" : tt.toString();
+        e.text = "(text hidden by Android)";
+        e.reason = "text hidden by Android";
+        e.allowKey = allowKey;
+        Integer prev = lastHash.put(sbn.getKey(), e.title.hashCode());
+        e.newContent = prev == null || prev != e.title.hashCode();
+        if (n.contentIntent != null) intents.put(e.id, n.contentIntent);
+        return e;
+    }
+
     /** The same id MirrorService.absorb() gives a chat message: the two must stay alike. */
     private static String messageId(String convKey, Bundle b, CharSequence text) {
         CharSequence sender = b.getCharSequence("sender");

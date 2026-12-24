@@ -14,6 +14,9 @@ echo "== Windows sees:"
 powershell -NoProfile -Command "Get-PnpDevice -PresentOnly | Where-Object { \$_.InstanceId -match 'VID_22D9' } | ForEach-Object { '{0,-6} {1,-22} {2}' -f \$_.Status, \$_.FriendlyName, \$_.InstanceId }"
 pnp=$(powershell -NoProfile -Command "(Get-PnpDevice -PresentOnly | Where-Object { \$_.InstanceId -match 'VID_22D9' } | ForEach-Object { \$_.Status + ' ' + \$_.InstanceId }) -join ';'")
 
+# A phone whose USB link is hung shows up as VID_0000 (no maker code), not as VID_22D9.
+bad=$(powershell -NoProfile -Command "(Get-PnpDevice -PresentOnly | Where-Object { \$_.InstanceId -match 'VID_0000' -and \$_.Status -eq 'Error' } | ForEach-Object { \$_.FriendlyName + ' ' + \$_.InstanceId }) -join '; '")
+
 st=$(state)
 if [ "$st" != device ]; then
   "$A" kill-server >/dev/null 2>&1; sleep 2; "$A" start-server >/dev/null 2>&1; sleep 5
@@ -27,6 +30,11 @@ if echo "$pnp" | grep -q "PID_2769"; then
   echo "Phone is in 'Charging only' (Code 10). -> Tap the USB notification -> File transfer. Replug if needed."
 elif echo "$pnp" | grep -q "Error.*PID_2765"; then
   echo "File transfer but stuck. -> Unplug 3 s, replug, tap Allow (Always allow). If no prompt: Developer options -> USB debugging off/on."
+elif [ -z "$pnp" ] && [ -n "$bad" ]; then
+  echo "Something is plugged in but its USB handshake fails (Code 43, 'Device Descriptor Request Failed'):"
+  echo "  $bad"
+  echo "The phone's USB link is hung (a port reset from the PC did not help on 25 Dec). -> Unplug, wait 10 s,"
+  echo "plug into a different USB port with the phone unlocked. Still failing: restart the phone, or try another cable."
 elif [ -z "$pnp" ]; then
   echo "Windows doesn't see the phone. -> Replug / try the other USB port."
 else

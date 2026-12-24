@@ -121,7 +121,8 @@ final class Updater {
                     notifyUser(app, "Latest First: update key stopped working", "Open Latest First > Updates to paste a new key.", false);
                 }
             } catch (Exception e) {
-                s = "Could not check (" + e.getClass().getSimpleName() + "). It tries again tomorrow.";
+                s = "Could not check (" + e.getClass().getSimpleName()
+                        + (e.getMessage() != null ? ": " + e.getMessage() : "") + "). It tries again tomorrow.";
                 Dbg.d("LatestFirst", "update check failed: " + e);
             } finally {
                 busy = false;
@@ -167,6 +168,9 @@ final class Updater {
             notifyReady(c, best);
             return "lf" + best + " is downloaded. Tap the notification to install.";
         }
+        // Clear older builds first: download.part lives in the same folder (cleaning after the
+        // download deleted it, and every update failed with "could not save"; lf23-lf24).
+        cleanUp(c);
         File out = new File(dir(c), "lf" + best + ".apk");
         File part = new File(dir(c), "download.part");
         download(API + BuildConfig.UPDATE_REPO + "/releases/assets/" + assetId, key, part);
@@ -177,7 +181,6 @@ final class Updater {
             part.delete();
             return "lf" + best + " was not offered: " + bad;
         }
-        cleanUp(c);
         if (!part.renameTo(out)) throw new java.io.IOException("could not save");
         prefs(c).edit().putInt("ready", best).apply();
         notifyReady(c, best);

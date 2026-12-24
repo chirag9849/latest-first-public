@@ -298,6 +298,19 @@ public class MirrorService extends NotificationListenerService {
         }
         if (!store.enabled()) return;
         if (hideAlwaysOn(sbn)) return;
+        // Moneycontrol / ET pushes whose text Android hid (ET's "Profit Booked..."): spam.
+        if (!isSummary(sbn) && "otp".equals(whyNot(sbn))) {
+            Spam.Entry hid = null;
+            try {
+                hid = Spam.hiddenByAndroid(this, sbn);
+            } catch (RuntimeException e) {
+                Dbg.e(TAG, "spam check failed", e);
+            }
+            if (hid != null) {
+                skipSpam(sbn, hid);
+                return;
+            }
+        }
         // A notice that stays with the phone, posted new (not an update: updates don't move rows),
         // is now above our newest card.
         boolean isNew = shownNative.add(sbn.getKey());
@@ -1157,7 +1170,8 @@ public class MirrorService extends NotificationListenerService {
 
     /**
      * Android 15+ hides OTP codes from apps like this one and shows us a placeholder instead.
-     * Leave those notifications with the phone so the code is still readable.
+     * Leave those notifications with the phone so the code is still readable (Moneycontrol and ET
+     * ones are spam instead: Spam.hiddenByAndroid).
      */
     private boolean isSensitive(StatusBarNotification sbn) {
         if (Build.VERSION.SDK_INT < 35) return false;
