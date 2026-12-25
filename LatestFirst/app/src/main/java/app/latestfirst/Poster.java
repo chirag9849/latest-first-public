@@ -238,6 +238,9 @@ final class Poster {
         return postCard(ctx, cardKey, alert, alert && !onTop);
     }
 
+    /** When each card last went up as a new notification (the look at the shade can be a moment old). */
+    private static final HashMap<String, Long> freshAt = new HashMap<>();
+
     /** The card that was posted fresh most recently, while nothing else has been posted since. */
     static String topCard;
 
@@ -251,6 +254,16 @@ final class Poster {
      *              goes up first and the old one is removed after, so there's never a gap or flicker.
      */
     static boolean postCard(Context ctx, String cardKey, boolean alert, boolean fresh) {
+        return postCard(ctx, cardKey, alert, fresh, alert);
+    }
+
+    /** Something new on the card: it goes on top, whether or not it may buzz. */
+    static boolean postNews(Context ctx, String cardKey, boolean alert) {
+        return postCard(ctx, cardKey, alert, !cardKey.equals(topCard), true);
+    }
+
+    /** @param news the card has something new on it (alerting or silent): an open stack folds. */
+    private static boolean postCard(Context ctx, String cardKey, boolean alert, boolean fresh, boolean news) {
         Store s = Store.get(ctx);
         s.saveCardsSoon();
         List<Store.Conv> list = convsOfCard(s, cardKey);
@@ -272,10 +285,8 @@ final class Poster {
             cancelCard(ctx, cardKey);
             return false;
         }
-        if (alert) {
-            s.peeked.remove(cardKey);
-            lastAlertAt.put(cardKey, android.os.SystemClock.uptimeMillis());
-        }
+        if (news) s.peeked.remove(cardKey);
+        if (alert) lastAlertAt.put(cardKey, android.os.SystemClock.uptimeMillis());
         boolean peek = s.peeked.contains(cardKey);
 
         // One card per app = an iPhone-style stack. The newest notification is on top.
@@ -307,7 +318,7 @@ final class Poster {
         // (Keeping it open put the new box above everything, away from its header: Android ranks a
         // notification that just buzzed above all others. So a new message folds the stack.)
         boolean stayOpen = false;
-        if (alert && !stayOpen) {
+        if (news && !stayOpen) {
             s.viewState.remove(cardKey);
             pages.remove(cardKey);
             java.util.LinkedHashSet<Integer> boxes = openIds.remove(cardKey);
@@ -321,7 +332,7 @@ final class Poster {
                 fresh = true;
             }
         }
-        if (alert || !"open".equals(s.viewState.get(cardKey))) boxOffset.remove(cardKey);
+        if (news || !"open".equals(s.viewState.get(cardKey))) boxOffset.remove(cardKey);
         List<Item> allItems = items(list);
         if (nativeGroups(ctx)) return postGroup(ctx, cardKey, allItems, proxy, channel, alert);
         if ("open".equals(s.viewState.get(cardKey)))
@@ -394,6 +405,11 @@ final class Poster {
         int oldId = cardId(cardKey);
         Integer oldGen = gens.get(cardKey);
         Integer oldOverride = idOverride.get(cardKey);
+        // A quiet update of a card that isn't up (it comes back after being away) lands on top too.
+        Long lastFresh = freshAt.get(cardKey);
+        boolean landsNew = !fresh && !cardKey.equals(topCard) && !openIds.containsKey(cardKey)
+                && (lastFresh == null || android.os.SystemClock.uptimeMillis() - lastFresh > 2000)
+                && Boolean.FALSE.equals(MirrorService.isShowing(proxy == null ? ctx.getPackageName() : proxy, oldId));
         int id = fresh ? nextCardId(cardKey) : oldId;
         boolean ok = notify(ctx, proxy, id, card);
         if (!ok) {
@@ -407,11 +423,19 @@ final class Poster {
             if (oldGen == null) gens.remove(cardKey); else gens.put(cardKey, oldGen);
             if (oldOverride != null) idOverride.put(cardKey, oldOverride);
         }
-        if (ok && fresh) topCard = cardKey;
+        if (ok && fresh) {
+            topCard = cardKey;
+            freshAt.put(cardKey, android.os.SystemClock.uptimeMillis());
+        }
         // A new message on another card that was updated in place: that card may now be above the
         // one we last posted fresh. Not sure any more. (Since 24 Dec only a top card is updated in
         // place for a new message, so this is a safety net.)
-        else if (ok && alert && !cardKey.equals(topCard)) topCard = null;
+        else if (ok && news && !cardKey.equals(topCard)) topCard = null;
+        if (ok && landsNew) {
+            topCard = null;
+            freshAt.put(cardKey, android.os.SystemClock.uptimeMillis());
+            orderAfterFold(ctx, cardKey);
+        }
         if (ok && alert) Buzz.expect(proxy == null ? ctx.getPackageName() : proxy, id);
         if (ok && fresh && id != oldId) {
             // The phone takes ~0.1 s to draw a new post but removes instantly: keep the old copy
@@ -1038,8 +1062,8 @@ final class Poster {
     private static Notification childNotification(Context ctx, String cardKey, Item it, String channel, String group, boolean buzz) {
         Store.Conv c = it.conv;
         boolean more = hasMore(it);
-        RemoteViews small = oneView(ctx, cardKey, it, false, false, 0, !more);
-        RemoteViews big = oneView(ctx, cardKey, it, false, more, 0, true);
+        RemoteViews small = oneView(ctx, cardKey, it, false, false, 0, !more, false);
+        RemoteViews big = oneView(ctx, cardKey, it, false, more, 0, true, true);
         small.setViewVisibility(R.id.clear, View.GONE);
         big.setViewVisibility(R.id.clear, View.GONE);
         Bundle ex = new Bundle();
@@ -1191,8 +1215,8 @@ final class Poster {
                 || (rest != 0 && it.msg != null && it.msg.text != null && it.msg.text.length() > 32);
         // Closed box = 2 lines. If there's more, a tap opens this box in place to show all of it;
         // the next tap (or the first, if it all fits already) opens the app.
-        RemoteViews small = oneView(ctx, cardKey, it, top, false, rest, !more);
-        RemoteViews big = oneView(ctx, cardKey, it, top, more, rest, true);
+        RemoteViews small = oneView(ctx, cardKey, it, top, false, rest, !more, false);
+        RemoteViews big = oneView(ctx, cardKey, it, top, more, rest, true, true);
         // Opened boxes: just the time in the top-right corner, no "x" (swipe clears one).
         small.setViewVisibility(R.id.clear, View.GONE);
         big.setViewVisibility(R.id.clear, View.GONE);
@@ -1234,11 +1258,13 @@ final class Poster {
 
     /** One message in its own box (also used for the pop-up banner). */
     private static RemoteViews oneView(Context ctx, String cardKey, Item it, boolean header, boolean full,
-                                       int rest, boolean tapOpens) {
+                                       int rest, boolean tapOpens, boolean expanded) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.lf_one);
         // Opened in full: only as many lines as fit under the title (the phone caps an expanded
         // notification's height; anything taller got pushed up and the title disappeared).
-        int chrome = 24 + (rest != 0 ? 30 : 0) + (header ? 40 : 0);
+        if (!expanded) v.setViewVisibility(R.id.spam_button, View.GONE);
+        int chrome = 24 + (rest != 0 ? 30 : 0) + (header ? 40 : 0)
+                + (expanded && spamButton(ctx, v, cardKey, it) ? SPAM_DP : 0);
         // With the button under it, the closed box has room for one message line (the phone cuts a
         // closed box off at about 106 dp); a group chat still gets the person's line above it.
         boolean button = rest > 0 || rest == -1;
@@ -1514,6 +1540,16 @@ final class Poster {
             toggleSoon(itemMarker(state.substring(5)), true, 0);
             return;
         }
+        if (state.startsWith("spam:")) {
+            for (Item it : items(convsOfCard(s, cardKey))) {
+                if (it.msg == null || !it.key.equals(state.substring(5))) continue;
+                String line = Spam.mark(app0, it.conv.pkg, it.conv.title == null ? "" : it.conv.title.toString(),
+                        it.msg.text.toString(), it.msg.time, it.conv.messaging, it.msg.id);
+                android.widget.Toast.makeText(app0, line, android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            return;
+        }
         askClear.remove(cardKey);
         Runnable old = reverts.remove(cardKey);
         if (old != null) main.removeCallbacks(old);
@@ -1658,6 +1694,21 @@ final class Poster {
 
     private static boolean ordering;
 
+    /** These cards just went up as new ones, in this order: puts back above them any card that is newer. */
+    static void settle(Context ctx, java.util.Collection<String> landed) {
+        HashMap<String, Long> times = cardTimes(Store.get(ctx));
+        List<Long> stayed = new ArrayList<>(), up = new ArrayList<>();
+        String oldest = null;
+        for (String k : landed) {
+            Long t = times.remove(k);
+            if (t == null) continue;
+            if (up.isEmpty() || t < java.util.Collections.min(up)) oldest = k;
+            up.add(t);
+        }
+        stayed.addAll(times.values());
+        if (oldest != null && !Fresh.inOrder(stayed, up)) orderAfterFold(ctx, oldest);
+    }
+
     /** Folded with the screen off: the stacks wait for the screen (a post now would wake it). */
     private static final java.util.LinkedHashSet<String> orderPending = new java.util.LinkedHashSet<>();
 
@@ -1705,6 +1756,19 @@ final class Poster {
             cancelCard(ctx, cardKey);
         } else {
             postCard(ctx, cardKey, false);
+        }
+    }
+
+    /** Takes this one message off its card, if it is on one; either way it must not come back. */
+    static void clearMessage(Context ctx, String pkg, String msgId) {
+        Store s = Store.get(ctx);
+        s.markCleared(msgId);
+        for (Store.Conv c : s.convsFor(pkg)) {
+            for (Store.Msg m : c.msgs) {
+                if (!msgId.equals(m.id)) continue;
+                clearOne(ctx, cardKey(c), c.key + "#" + msgId);
+                return;
+            }
         }
     }
 
@@ -1759,7 +1823,7 @@ final class Poster {
     static boolean clearItem(Store s, String cardKey, String itemKey) {
         for (Item it : items(convsOfCard(s, cardKey))) {
             if (!it.key.equals(itemKey)) continue;
-            if (it.msg != null) s.markCleared(it.msg.id);
+            if (it.msg != null) s.markCleared(it.msg);
             if (it.conv.messaging && it.msg != null) {
                 it.conv.msgs.remove(it.msg);
                 boolean left = false;
@@ -1785,7 +1849,10 @@ final class Poster {
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.ios_stack);
             // No count bubble (iPhone doesn't have one); the cards peeking out below show it's a stack.
             // Expanded: as many lines as fit the phone's height cap (title must stay visible).
-            fill(ctx, v, BASE, head, appLogo, full ? fullLines(ctx, head, all.size() > 1 ? 50 : 30) : 2, full && single);
+            boolean spam = full && spamButton(ctx, v, cardKey, head);
+            if (!full) v.setViewVisibility(R.id.spam_button, View.GONE);
+            fill(ctx, v, BASE, head, appLogo, full ? fullLines(ctx, head, (all.size() > 1 ? 50 : 30) + (spam ? SPAM_DP : 0)) : 2,
+                    full && single);
             v.setViewLayoutMargin(R.id.card, RemoteViews.MARGIN_BOTTOM, 0, TypedValue.COMPLEX_UNIT_DIP);
             int more = all.size() - 1;
             // A stack: the newest card is drawn edge to edge, the older ones peek out below it.
@@ -1879,6 +1946,19 @@ final class Poster {
             v.setViewVisibility(R.id.more_footer, View.GONE);
         }
         return v;
+    }
+
+    /** Height the "Spam" button adds to a card. */
+    private static final int SPAM_DP = 36;
+
+    /** Shows or hides the "Spam" button of an expanded card; true if it is there. */
+    private static boolean spamButton(Context ctx, RemoteViews v, String cardKey, Item it) {
+        boolean replied = false;
+        for (Store.Msg m : it.conv.msgs) if (m.mine) replied = true;
+        boolean on = it.msg != null && Spam.cardButton(ctx, it.conv.pkg, it.conv.messaging, it.conv.groupChat, replied);
+        v.setViewVisibility(R.id.spam_button, on ? View.VISIBLE : View.GONE);
+        if (on) v.setOnClickPendingIntent(R.id.spam_button, stateTap(ctx, cardKey, "spam:" + it.key));
+        return on;
     }
 
     /** View ids of each card slot: card, icon, badge, count, title, time, body, thumb (, clear). */
@@ -2185,6 +2265,7 @@ final class Poster {
     }
 
     static void cancelCard(Context ctx, String cardKey) {
+        if (cardKey.equals(topCard)) topCard = null;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         nm.cancel(cardId(cardKey));
         nm.cancel(summaryId(cardKey));

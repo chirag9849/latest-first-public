@@ -173,6 +173,23 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- Only on an expanded card, and only where the spam filter may learn from it. -->
+    <TextView
+        android:id="@+id/spam_button"
+        android:layout_width="wrap_content"
+        android:layout_height="28dp"
+        android:layout_marginStart="58dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="0dp"
+        android:background="@drawable/pill"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="Spam"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
     <!-- "Show N older notifications": a full-width button, so a finger cannot miss it. -->
     <TextView
         android:id="@+id/one_more"

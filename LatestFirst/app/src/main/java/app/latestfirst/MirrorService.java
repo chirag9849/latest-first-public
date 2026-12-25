@@ -191,17 +191,25 @@ public class MirrorService extends NotificationListenerService {
             debugOn = true;
         }
 
+        Watch.working(this);
+        Watch.schedule(this);
         restoreOwn();
         Spam.dropShadeCard(this);
-        // Take over whatever is already in the shade, without buzzing for any of it.
-        Set<String> pkgs = new HashSet<>();
+        // Take over whatever is already in the shade, without buzzing for any of it. Oldest app
+        // first, so the newest ends up on top.
+        Map<String, Long> pkgs = new HashMap<>();
         shownNative.clear();
         for (StatusBarNotification sbn : active()) {
+            if (sbn.getId() == HELPER_DOWN_ID && getPackageName().equals(sbn.getPackageName())) warned.add(sbn.getTag());
             if (store.enabled() && hideAlwaysOn(sbn)) continue;
-            pkgs.add(sbn.getPackageName());
+            pkgs.merge(sbn.getPackageName(), sbn.getPostTime(), Math::max);
             if (!isOurs(sbn.getPackageName())) shownNative.add(sbn.getKey());
         }
-        for (String p : pkgs) handlePackage(p, false);
+        List<String> order = new ArrayList<>(pkgs.keySet());
+        order.sort((a, b) -> Long.compare(pkgs.get(a), pkgs.get(b)));
+        landed.clear();
+        for (String p : order) handlePackage(p, false);
+        Poster.settle(this, new ArrayList<>(landed));
         schedulePoll();
         // Tap-to-open needs the shade helper. Android can switch it off (e.g. after an update);
         // if so, say so once instead of silently opening apps on the first tap.
@@ -288,6 +296,8 @@ public class MirrorService extends NotificationListenerService {
             String src = sbn.getNotification().extras.getString(Poster.EX_PKG);
             List<String> orig = src == null ? null : waiting.remove(src);
             if (orig != null) cancelOriginals(orig);
+            if (src != null && warned.remove(src))
+                getSystemService(android.app.NotificationManager.class).cancel(src, HELPER_DOWN_ID);
             // Android may merge our cards a moment after they're posted (only possible when one
             // package holds two of them): check, then repair.
             if (Poster.mayMerge(this)) {
@@ -385,6 +395,7 @@ public class MirrorService extends NotificationListenerService {
         // A group header left with nothing under it goes too.
         final String pkg = sbn.getPackageName();
         final String group = sbn.getGroupKey();
+        if (!isSummary(sbn) && sbn.getNotification().getGroup() != null) store.noteGroup(group);
         handler.postDelayed(() -> {
             StatusBarNotification[] now = active();
             List<String> lone = new ArrayList<>();
@@ -423,7 +434,7 @@ public class MirrorService extends NotificationListenerService {
         Dbg.d(TAG, "spamclean: moved " + gone.size() + " to Spam");
         if (!gone.isEmpty()) {
             // So an app re-sending one of them can't bring it back as a card.
-            for (Store.Conv c : gone) for (Store.Msg m : c.msgs) if (m.id != null) store.markCleared(m.id);
+            for (Store.Conv c : gone) for (Store.Msg m : c.msgs) if (m.id != null) store.markCleared(m);
             Poster.removeConvs(this, gone);
         }
     }
@@ -594,7 +605,10 @@ public class MirrorService extends NotificationListenerService {
         Map<String, Integer> sigBefore = new HashMap<>();       // our card -> content before this round
         List<String> dismissedAgain = new ArrayList<>();         // re-sent things you had dismissed
         Map<String, String> cardOf = new HashMap<>();          // original key -> our card
-        LinkedHashMap<String, Boolean> touched = new LinkedHashMap<>();
+        LinkedHashMap<String, Boolean> touched = new LinkedHashMap<>(); // our card -> should it alert?
+        // Cards with something new on them, alerting or not: those belong on top.
+        Set<String> fresh = new HashSet<>();                   // never seen before
+        Set<String> risen = new HashSet<>();                   // seen before, but the card's time moved up
         List<StatusBarNotification> newChats = new ArrayList<>(); // for the muted-chat check below
         for (StatusBarNotification sbn : mine) {
             if (!mirrorable(sbn)) {
@@ -608,7 +622,9 @@ public class MirrorService extends NotificationListenerService {
             Store.Conv c = store.conv(convKey(sbn), pkg);
             String card = Poster.cardKey(c);
             if (!sigBefore.containsKey(card)) sigBefore.put(card, cardSig(card));
-            boolean fresh = absorb(c, sbn, true);
+            if (sbn.getNotification().getGroup() != null) store.noteGroup(sbn.getGroupKey());
+            long before = newestIn(c);
+            boolean alert = absorb(c, sbn, true);
             if (absorbedOnlyCleared) {
                 // Everything in it is something you already dismissed (an app re-sending old
                 // messages): it goes as well, quietly, instead of coming back.
@@ -616,13 +632,21 @@ public class MirrorService extends NotificationListenerService {
                 dismissedAgain.add(sbn.getKey());
                 continue;
             }
-            if (fresh && allowAlert && isChatLike(sbn)) newChats.add(sbn);
+            if (alert) fresh.add(card);
+            else if (before > 0 && newestIn(c) > before) risen.add(card);
+            boolean chat = isChatLike(sbn) || store.isChatApp(pkg);
+            if (alert && allowAlert && isChatLike(sbn)) newChats.add(sbn);
             // The app (or you) made this one silent, or Do Not Disturb holds it: our copy is silent too.
-            if (fresh && !wouldAlert(sbn)) fresh = false;
+            if (alert && !wouldAlert(sbn)) alert = false;
+            // "Alert only once": a changed text of the same notification is an update, not news. Not for
+            // chats: some set this on every message.
+            if (before > 0 && !chat && (sbn.getNotification().flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0) alert = false;
             Boolean prev = touched.get(card);
-            touched.put(card, (prev != null && prev) || fresh);
+            touched.put(card, (prev != null && prev) || alert);
             cardOf.put(sbn.getKey(), card);
         }
+
+        Set<String> loneGroups = loneHeaders(pkg, mine, summaries);
 
         for (StatusBarNotification sbn : newChats) logChatSignals(sbn, summaries);
 
@@ -637,18 +661,25 @@ public class MirrorService extends NotificationListenerService {
             // The app only re-sent what our card already shows (WhatsApp does this a lot): leave the
             // card alone. Updating it would wake the screen and redraw it for nothing.
             Integer before = sigBefore.get(card);
-            if (!alert && helperWorks && before != null && before == cardSig(card)
+            boolean news = fresh.contains(card) || risen.contains(card);
+            if (!news && helperWorks && before != null && before == cardSig(card)
                     && Boolean.TRUE.equals(isShowing(helper0, Poster.cardId(card)))) {
                 posted.add(card);
                 untouched++;
                 continue;
             }
-            if (Poster.postCard(this, card, alert)) posted.add(card);
-            else Dbg.w(TAG, pkg + ": could not post card " + card);
+            if (news ? Poster.postNews(this, card, alert) : Poster.postCard(this, card, false)) {
+                posted.add(card);
+                Dbg.d(TAG, pkg + ": card up alert=" + alert + " fresh=" + news);
+                if (news) landed.add(card);
+                // Not a new message, only a later time: a card newer than that goes back above it.
+                if (news && !fresh.contains(card)) Poster.settle(this, java.util.Collections.singletonList(card));
+            } else Dbg.w(TAG, pkg + ": could not post card " + card);
         }
         for (StatusBarNotification s : summaries) summaryKeys.add(s.getKey());
         List<String> toCancel = new ArrayList<>();
         Set<String> groupsWithLeftovers = new HashSet<>(unsafeGroups);
+        groupsWithLeftovers.addAll(loneGroups);
         for (StatusBarNotification sbn : mine) {
             String card = cardOf.get(sbn.getKey());
             if (card == null) continue;
@@ -686,12 +717,8 @@ public class MirrorService extends NotificationListenerService {
                 // This app's helper is known to show our cards: remove the originals right away
                 // (they'd otherwise flash for ~0.1-0.2 s), then check once that our card is up.
                 cancelOriginals(keys);
-                handler.postDelayed(() -> {
-                    if (!cardShowing(srcPkg)) {
-                        workingHelpers.remove(helper);
-                        Dbg.w(TAG, srcPkg + ": card not showing after replacing (helper blocked?)");
-                    }
-                }, 1500);
+                boolean alerted = allowAlert && touched.containsValue(true);
+                checkCardUp(srcPkg, helper, newestOf(srcPkg), alerted, false);
             } else {
                 replaceWhenShowing(srcPkg, keys);
             }
@@ -703,11 +730,106 @@ public class MirrorService extends NotificationListenerService {
     /** Helper apps whose cards have been seen showing (their posts work). */
     private static final Set<String> workingHelpers = new HashSet<>();
 
-    private boolean cardShowing(String srcPkg) {
-        for (StatusBarNotification s : active()) {
-            if (isOurs(s.getPackageName()) && srcPkg.equals(s.getNotification().extras.getString(Poster.EX_PKG))) return true;
+    /** Cards that went up with something new since the listener connected (used right after connecting). */
+    private final java.util.LinkedHashSet<String> landed = new java.util.LinkedHashSet<>();
+
+    /** Time of the newest message somebody sent you in this conversation; 0 if it has none. */
+    private static long newestIn(Store.Conv c) {
+        long t = 0;
+        for (Store.Msg m : c.msgs) if (!m.mine) t = Math.max(t, m.time);
+        return t;
+    }
+
+    private long newestOf(String srcPkg) {
+        List<Store.Conv> list = store.convsFor(srcPkg);
+        return list.isEmpty() ? 0 : list.get(0).lastTime();
+    }
+
+    /** Lone headers already looked at: key -> content. */
+    private final HashMap<String, Integer> loneSeen = new HashMap<>();
+
+    /**
+     * Some apps put their text in the group's header and post nothing under it. A header is never on
+     * a card, so removing it like the others would lose that text: it stays with the phone. (A header
+     * whose group did send something is a leftover, and goes as before.) Returns those groups.
+     */
+    private Set<String> loneHeaders(String pkg, List<StatusBarNotification> mine, List<StatusBarNotification> summaries) {
+        Set<String> with = new HashSet<>(), out = new HashSet<>();
+        for (StatusBarNotification s : mine) if (!isSummary(s)) with.add(s.getGroupKey());
+        for (StatusBarNotification s : summaries) {
+            Bundle ex = s.getNotification().extras;
+            if (with.contains(s.getGroupKey()) || store.groupSeen(s.getGroupKey())
+                    || (s.getNotification().flags & 0x400 /* FLAG_AUTOGROUP_SUMMARY */) != 0
+                    || (TextUtils.isEmpty(ex.getCharSequence(Notification.EXTRA_TITLE))
+                    && TextUtils.isEmpty(ex.getCharSequence(Notification.EXTRA_TEXT)))) continue;
+            out.add(s.getGroupKey());
+            if (loneSeen.size() > 300) loneSeen.clear();
+            int h = contentHash(s);
+            Integer prev = loneSeen.put(s.getKey(), h);
+            if (prev != null && prev == h) continue;
+            Spam.Entry spam = null;
+            try {
+                spam = Spam.check(this, store, s, isChatLike(s), convKey(s));
+            } catch (RuntimeException e) {
+                Dbg.e(TAG, "spam check failed", e);
+            }
+            if (spam != null) {
+                loneSeen.remove(s.getKey()); // sent again, it has to be judged again
+                skipSpam(s, spam);
+                continue;
+            }
+            Dbg.d(TAG, pkg + ": lone group header, leaving it with the phone");
+            Poster.somethingPosted();
         }
-        return false;
+        return out;
+    }
+
+    private static final int HELPER_DOWN_ID = 2603;
+    /** Apps we have told you about: their helper can't show cards. */
+    private final Set<String> warned = new HashSet<>();
+
+    /**
+     * The originals went at once, trusting this helper. Is the card really up? If not, post it once
+     * more (Android drops posts that come too fast); if that fails too, the helper is blocked: tell
+     * you, with the newest text, and keep the originals of what comes next.
+     */
+    private void checkCardUp(String srcPkg, String helper, long since, boolean alert, boolean again) {
+        handler.postDelayed(() -> {
+            List<Store.Conv> list = store.convsFor(srcPkg);
+            if (list.isEmpty()) return; // you cleared it meanwhile
+            long want = Math.min(since, list.get(0).lastTime());
+            for (StatusBarNotification s : active()) {
+                if (isOurs(s.getPackageName()) && srcPkg.equals(s.getNotification().extras.getString(Poster.EX_PKG))
+                        && s.getNotification().when >= want) return;
+            }
+            Dbg.w(TAG, srcPkg + ": card not showing after replacing" + (again ? ", helper blocked" : ", posting it again"));
+            if (!again) {
+                Poster.postCard(this, Poster.cardKey(list.get(0)), alert, true);
+                checkCardUp(srcPkg, helper, since, alert, true);
+                return;
+            }
+            workingHelpers.remove(helper);
+            warnHelperDown(srcPkg, helper, list.get(0));
+        }, 1500);
+    }
+
+    private void warnHelperDown(String srcPkg, String helper, Store.Conv c) {
+        warned.add(srcPkg);
+        Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, helper).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        android.app.PendingIntent tap = android.app.PendingIntent.getActivity(this, srcPkg.hashCode(), i,
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        String text = c.title + ": " + c.last().text;
+        Notification n = new Notification.Builder(this, Poster.CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(Poster.label(this, srcPkg) + ": its cards can't show")
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text + "\n\nTap here and switch its notifications on."))
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build();
+        getSystemService(android.app.NotificationManager.class).notify(srcPkg, HELPER_DOWN_ID, n);
     }
 
     // ---------------------------------------------------------------- notices that end by themselves
@@ -958,21 +1080,32 @@ public class MirrorService extends NotificationListenerService {
             c.messaging = true;
             c.groupChat = ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, convTitle != null);
             c.title = convTitle != null ? convTitle : title;
+            List<Fresh.Line> sent = new ArrayList<>();
+            for (Parcelable p : msgs) {
+                if (!(p instanceof Bundle) || ((Bundle) p).getCharSequence("text") == null) continue;
+                sent.add(new Fresh.Line(((Bundle) p).getLong("time"), senderName((Bundle) p), ((Bundle) p).getCharSequence("text")));
+            }
             for (Parcelable p : msgs) {
                 if (!(p instanceof Bundle)) continue;
                 Bundle b = (Bundle) p;
                 CharSequence text = b.getCharSequence("text");
                 if (text == null) continue;
                 long time = b.getLong("time");
-                CharSequence sender = b.getCharSequence("sender");
-                Person person = senderPerson(b);
-                if (sender == null && person != null) sender = person.getName();
-                boolean isMe = sender == null && person == null;
+                CharSequence sender = senderName(b);
+                boolean isMe = sender == null && senderPerson(b) == null;
                 String id = "m|" + c.key + "|" + time + "|" + sender + "|" + text.toString().hashCode();
                 total++;
                 if (store.isCleared(id)) { cleared++; continue; } // you cleared this message already
-                c.add(new Store.Msg(sender, text, time, isMe, id));
-                if (track && store.markSeen(id, Store.MSG_TTL) && !isMe) fresh = true;
+                List<Fresh.Line> card = new ArrayList<>();
+                for (Store.Msg m : c.msgs) card.add(new Fresh.Line(m.time, m.sender, m.text));
+                int edited = Fresh.editOf(new Fresh.Line(time, sender, text), card, sent);
+                if (edited >= 0) c.msgs.remove(edited); // the new text takes its place, without a buzz
+                Store.Msg m = new Store.Msg(sender, text, time, isMe, id);
+                c.add(m);
+                if (track && store.markSeen(id, Store.MSG_TTL)) {
+                    History.add(this, c.pkg, c.title, m, true, c.groupChat);
+                    if (!isMe && edited < 0) fresh = true;
+                }
             }
             absorbedOnlyCleared = total > 0 && cleared == total;
         } else {
@@ -985,13 +1118,29 @@ public class MirrorService extends NotificationListenerService {
             if (text == null) text = "";
             long time = n.when != 0 && n.when <= sbn.getPostTime() + 60_000 ? n.when : sbn.getPostTime();
             String id = "n|" + c.pkg + "|" + (c.title + "\n" + text).hashCode();
+            String event = Store.eventId(id, time);
+            if (store.isCleared(event)) { absorbedOnlyCleared = true; return false; } // you cleared this one already
+            if (store.isCleared(id)) {
+                // The same words again after you cleared them ("Your order is here", for the next order)?
+                if (!Fresh.newEvent(n.when, store.clearedAt(id), (n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0)) {
+                    absorbedOnlyCleared = true;
+                    return false;
+                }
+                store.forget(id);
+                Dbg.d(TAG, c.pkg + ": same text again, a new event");
+            }
             // Same content re-posted: keep its original time so it doesn't jump back to the top.
-            if (store.isCleared(id)) { absorbedOnlyCleared = true; return false; } // you cleared this one already
             Store.Msg prev = c.last();
             if (prev != null && prev.id.equals(id)) time = prev.time;
             c.msgs.clear();
-            c.add(new Store.Msg(null, text, time, false, id));
-            if (track && store.markSeen(id, Store.NOTIF_TTL)) fresh = true;
+            Store.Msg m = new Store.Msg(null, text, time, false, id);
+            c.add(m);
+            if (track) {
+                // Both are remembered: the words for half a day, this very notification for as long as it can stay up.
+                boolean words = store.markSeen(id, Store.NOTIF_TTL), one = store.markSeen(event, Store.EVENT_TTL);
+                fresh = words && one;
+                if (fresh) History.add(this, c.pkg, c.title, m, false, false);
+            }
         }
         return fresh;
     }
@@ -1085,10 +1234,12 @@ public class MirrorService extends NotificationListenerService {
         if (pendingRedraw.isEmpty()) return;
         LinkedHashMap<String, Boolean> todo = new LinkedHashMap<>(pendingRedraw);
         pendingRedraw.clear();
+        List<String> back = new ArrayList<>();
         for (Map.Entry<String, Boolean> e : todo.entrySet()) {
             if (Poster.convsOfCard(store, e.getKey()).isEmpty()) continue;
-            Poster.postCard(this, e.getKey(), false, e.getValue());
+            if (Poster.postCard(this, e.getKey(), false, e.getValue()) && e.getValue()) back.add(e.getKey());
         }
+        Poster.settle(this, back);
     };
 
     private boolean recentlyUpdated(String pkg) {
@@ -1192,6 +1343,12 @@ public class MirrorService extends NotificationListenerService {
                 || (big != null && redactedText.contentEquals(big));
     }
 
+    private static CharSequence senderName(Bundle b) {
+        CharSequence sender = b.getCharSequence("sender");
+        Person person = sender == null ? senderPerson(b) : null;
+        return person == null ? sender : person.getName();
+    }
+
     @SuppressWarnings("deprecation")
     private static Person senderPerson(Bundle b) {
         if (Build.VERSION.SDK_INT >= 33) return b.getParcelable("sender_person", Person.class);
@@ -1201,6 +1358,17 @@ public class MirrorService extends NotificationListenerService {
 
     /** The running listener, for checks on what the shade is really showing. */
     private static MirrorService live;
+
+    /** Connected, and Android really answers (it can drop a listener without telling it). */
+    static boolean healthy() {
+        MirrorService m = live;
+        if (m == null) return false;
+        try {
+            return m.getActiveNotifications() != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
 
     private static StatusBarNotification[] snap;
     private static long snapAt;

@@ -49,7 +49,9 @@ public class SpamActivity extends Activity {
         }
         text("Spam (skipped)", 22, true);
         text("Promos, subscription pushes and scam messages that Latest First didn't show you. Codes, payments, "
-                + "deliveries, bookings, interviews, group chats and chats you've replied to are never hidden.", 14, false);
+                + "deliveries, bookings, interviews, group chats and chats you've replied to are never hidden. "
+                + "You can also mark spam yourself with the Spam button on a card or in the search list; "
+                + "\"Not spam\" undoes it.", 14, false);
         Switch s = new Switch(this);
         s.setText("Hide spam");
         s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);

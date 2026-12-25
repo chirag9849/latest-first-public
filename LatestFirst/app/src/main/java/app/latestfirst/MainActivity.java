@@ -96,6 +96,8 @@ public class MainActivity extends Activity {
 
         text("Newest notifications on top. A message only buzzes the first time, never again when an app re-posts it.", 15, false);
 
+        button("Search your notifications", () -> startActivity(new Intent(this, HistoryActivity.class)));
+
         space(16);
         text("Setup", 19, true);
 
@@ -153,7 +155,6 @@ public class MainActivity extends Activity {
         toggle("Re-sort my notifications", "Turn off to go back to the phone's normal behaviour.",
                 store.enabled(), store::setEnabled);
         toggle("Clear when I open the app", "Needs step 4.", store.clearOnOpen(), store::setClearOnOpen);
-        toggle("Tap opens a preview first", "Off: tapping a card opens the chat or article directly (recommended).", store.tapToPeek(), store::setTapToPeek);
         button("Sound & vibration for these notifications", () -> open(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
                 .putExtra(Settings.EXTRA_CHANNEL_ID, Poster.CHANNEL_ID)));
@@ -181,6 +182,7 @@ public class MainActivity extends Activity {
         }
 
         if (listener) {
+            Watch.schedule(this);
             try {
                 NotificationListenerService.requestRebind(svc);
             } catch (RuntimeException ignored) {

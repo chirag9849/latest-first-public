@@ -26,9 +26,12 @@ import java.util.Set;
  * Spam filter: promos, subscription pushes and scam messages are not shown as cards. Each one
  * goes into the hidden list inside the app ("See hidden spam"), where "Not spam" brings it back
  * and never skips that sender/text again. Nothing about it appears in the shade.
+ * The "Spam" button marks one by hand: later ones like it are hidden too ({@link SpamMarks}).
  */
 final class Spam {
     private static final int MAX_LOG = 150;
+    private static final int MAX_MARKS = 200;
+    private static final String MARKED = "you marked it as spam", LIKE_MARKED = "like one you marked as spam";
     private static final long KEEP_MS = 7L * 24 * 60 * 60_000L;
 
     private static final Set<String> SMS_APPS = new HashSet<>(Arrays.asList(
@@ -83,7 +86,10 @@ final class Spam {
         else if (SMS_APPS.contains(pkg)) kind = SpamRules.Kind.SMS;
         else if (chatLike || store.isChatApp(pkg)) kind = SpamRules.Kind.CHAT;
         else kind = SpamRules.appKind(pkg);
-        if (kind == SpamRules.Kind.NEVER) return null;
+        if (kind == SpamRules.Kind.NEVER) {
+            if (Notification.CATEGORY_EMAIL.equals(n.category)) noteEmail(ctx, pkg);
+            return null;
+        }
 
         CharSequence ct = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
         CharSequence tt = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -103,6 +109,8 @@ final class Spam {
         // Chat messages only: how the card knows each one, and whether it was hidden before.
         List<String> ids = new ArrayList<>();
         List<Boolean> hidden = new ArrayList<>();
+        // What his marks are compared with: chat messages he has not already dealt with.
+        List<String> unseen = new ArrayList<>();
         Parcelable[] msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES);
         if (msgs != null && msgs.length > 0) {
             for (int i = Math.max(0, msgs.length - 6); i < msgs.length; i++) {
@@ -115,6 +123,7 @@ final class Spam {
                     texts.add(t.toString());
                     ids.add(messageId(convKey, b, t));
                     hidden.add(store.isHidden(ids.get(ids.size() - 1)));
+                    if (!store.isCleared(ids.get(ids.size() - 1))) unseen.add(t.toString());
                 }
             }
             Parcelable[] hist = ex.getParcelableArray(Notification.EXTRA_HISTORIC_MESSAGES);
@@ -128,6 +137,9 @@ final class Spam {
             CharSequence[] lines = ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
             if (lines != null && lines.length > 0) t = TextUtils.join("\n", lines);
             if (t != null) texts.add(t.toString());
+            // Several texts in one notification: each line has to match by itself.
+            if (chat && lines != null) for (CharSequence line : lines) unseen.add(String.valueOf(line));
+            if (unseen.isEmpty() && t != null) unseen.add(t.toString().trim());
         }
         if (onCard && texts.isEmpty()) return null;
         boolean resent = false;
@@ -146,7 +158,10 @@ final class Spam {
 
         SpamRules.Verdict v = chat ? SpamRules.judgeChat(kind, title, texts, group, replied, onCard)
                 : SpamRules.judge(kind, title, body, group, replied);
-        String reason = resent && !group && !replied ? "hidden before" : v.reason;
+        // What he marked as spam himself. A titled conversation counts as a group, as it does on the card.
+        boolean marked = !group && !replied && !ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, msgs != null && ct != null)
+                && SpamMarks.all(marks(ctx), pkg, chat, title, unseen);
+        String reason = marked ? LIKE_MARKED : resent && !group && !replied ? "hidden before" : v.reason;
         int h = (title + "\n" + body).hashCode();
         Integer prev = lastHash.put(sbn.getKey(), h);
         if (lastHash.size() > 300) lastHash.clear();
@@ -186,7 +201,7 @@ final class Spam {
     }
 
     /**
-     * A Moneycontrol or ET notice whose text Android hid as "sensitive" (owner's choice, 25 Dec 2026):
+     * A Moneycontrol or ET notice whose text Android hid as "sensitive":
      * these apps send no real codes, and ET's "Profit Booked..." trade pushes arrive this way. Returns
      * its spam entry, or null to leave it with the phone. "Not spam" on one allows all of that app's.
      */
@@ -244,6 +259,101 @@ final class Spam {
         } catch (Exception ex) {
             return 0;
         }
+    }
+
+    // ---------------------------------------------------------------- marked by him
+
+    /** An app that sends email: never filtered, so its cards must not offer the button either. */
+    private static void noteEmail(Context ctx, String pkg) {
+        Set<String> s = prefs(ctx).getStringSet("email_apps", java.util.Collections.emptySet());
+        if (NEVER_APPS.contains(pkg) || s.contains(pkg)) return;
+        Set<String> all = new HashSet<>(s);
+        all.add(pkg);
+        prefs(ctx).edit().putStringSet("email_apps", all).apply();
+    }
+
+    /** Whether he may mark this one as spam. */
+    static boolean canMark(Context ctx, String pkg, boolean chat, boolean group, boolean replied) {
+        return on(ctx) && !group && !replied && !NEVER_APPS.contains(pkg) && !Store.isSystemApp(pkg)
+                && !prefs(ctx).getStringSet("email_apps", java.util.Collections.emptySet()).contains(pkg);
+    }
+
+    /** Whether the card gets the button: WhatsApp-like chats only have it in the search list. */
+    static boolean cardButton(Context ctx, String pkg, boolean chat, boolean group, boolean replied) {
+        return canMark(ctx, pkg, chat, group, replied) && (!chat || SMS_APPS.contains(pkg));
+    }
+
+    /** The "Spam" button: remembers the mark, hides this message and returns the line to show him. */
+    static String mark(Context ctx, String pkg, String title, String text, long time, boolean chat, String msgId) {
+        Store store = Store.get(ctx);
+        if (title == null) title = "";
+        text = text == null ? "" : text.trim();
+        boolean bySender = chat || SMS_APPS.contains(pkg) || store.isChatApp(pkg);
+
+        Entry e = new Entry();
+        e.time = time;
+        e.id = Long.toString(System.currentTimeMillis(), 36) + Integer.toHexString((title + "\n" + text).hashCode() & 0xfff);
+        e.pkg = pkg;
+        e.title = title;
+        e.text = text;
+        e.reason = MARKED;
+        e.allowKey = bySender ? "c|" + pkg + "|" + title : "t|" + pkg + "|" + SpamRules.template(title, text);
+        e.chat = bySender;
+        // Where "Open" leads, taken before the message leaves its card.
+        for (Store.Conv c : store.convs.values()) {
+            for (Store.Msg m : c.msgs) {
+                if (c.pkg.equals(pkg) && m.id.equals(msgId) && c.contentIntent != null) intents.put(e.id, c.contentIntent);
+            }
+        }
+
+        String whyNot = SpamMarks.whyNotLearn(bySender, title, text);
+        if (whyNot == null) {
+            List<SpamMarks.Mark> marks = marks(ctx);
+            String t = title, x = text;
+            marks.removeIf(m -> m.pkg.equals(pkg) && m.title.equals(t) && m.text.equals(x));
+            marks.add(new SpamMarks.Mark(pkg, title, text.substring(0, Cut.end(text, SpamMarks.KEEP_CHARS)), bySender));
+            saveMarks(ctx, marks);
+            // An earlier "Not spam" must not let it through again.
+            Set<String> s = new HashSet<>(prefs(ctx).getStringSet("allow", java.util.Collections.emptySet()));
+            s.remove("t|" + pkg + "|" + SpamRules.template(title, text));
+            s.remove("c|" + pkg + "|" + title);
+            prefs(ctx).edit().putStringSet("allow", s).apply();
+        }
+        record(ctx, e);
+        if (msgId != null) {
+            History.remove(ctx, msgId, time);
+            if (chat) store.markHidden(msgId);
+            Poster.clearMessage(ctx, pkg, msgId);
+        }
+        if (whyNot != null) return "Hidden this one only. Similar ones will keep showing because " + whyNot + ".";
+        String from = bySender && !title.isEmpty() ? title : Poster.label(ctx, pkg).toString();
+        return "Hidden. Similar ones from " + from + " will be hidden too. Undo: See hidden spam.";
+    }
+
+    private static List<SpamMarks.Mark> marks(Context c) {
+        List<SpamMarks.Mark> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("marks", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                out.add(new SpamMarks.Mark(o.optString("pkg"), o.optString("title"), o.optString("text"), o.optBoolean("sender")));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    /** The newest ones, oldest first. */
+    private static void saveMarks(Context c, List<SpamMarks.Mark> marks) {
+        JSONArray a = new JSONArray();
+        for (int i = Math.max(0, marks.size() - MAX_MARKS); i < marks.size(); i++) {
+            SpamMarks.Mark m = marks.get(i);
+            try {
+                a.put(new JSONObject().put("pkg", m.pkg).put("title", m.title).put("text", m.text).put("sender", m.bySender));
+            } catch (Exception ignored) {
+            }
+        }
+        prefs(c).edit().putString("marks", a.toString()).apply();
     }
 
     // ---------------------------------------------------------------- log + allow list
@@ -328,14 +438,16 @@ final class Spam {
         String allowKey = "t|" + pkg + "|" + SpamRules.template(title, text);
         if (allowed(ctx, allowKey) || allowed(ctx, "c|" + pkg + "|" + title)) return null;
         SpamRules.Verdict v = SpamRules.judge(SpamRules.appKind(pkg), title, text, false, false);
-        if (v.reason == null) return null;
+        String reason = SpamMarks.all(marks(ctx), pkg, false, title, java.util.Collections.singletonList(text))
+                ? LIKE_MARKED : v.reason;
+        if (reason == null) return null;
         Entry e = new Entry();
         e.time = time;
         e.id = Long.toString(time, 36) + Integer.toHexString((title + "\n" + text).hashCode() & 0xfff);
         e.pkg = pkg;
         e.title = title;
         e.text = text;
-        e.reason = v.reason;
+        e.reason = reason;
         e.allowKey = allowKey;
         return e;
     }
@@ -349,6 +461,9 @@ final class Spam {
         Set<String> s = new HashSet<>(prefs(c).getStringSet("allow", java.util.Collections.emptySet()));
         s.removeIf(k -> k.startsWith("t|" + pkg + "|") || k.startsWith("c|" + pkg + "|"));
         prefs(c).edit().putStringSet("allow", s).apply();
+        List<SpamMarks.Mark> marks = marks(c);
+        marks.removeIf(m -> pkg.equals(m.pkg));
+        saveMarks(c, marks);
         try {
             JSONObject all = new JSONObject(prefs(c).getString("tmpl", "{}"));
             List<String> keys = new ArrayList<>();
@@ -367,6 +482,13 @@ final class Spam {
     static void notSpam(Context c, Entry e) {
         allow(c, e.allowKey);
         if (e.allowKey.startsWith("t|")) allow(c, "c|" + e.pkg + "|" + e.title); // the same title from this app too
+        // Every mark that would hide it again goes; for a chat or text sender, all of that sender's.
+        boolean bySender = e.allowKey.startsWith("c|");
+        List<SpamMarks.Mark> marks = marks(c);
+        marks.removeIf(m -> bySender
+                ? m.pkg.equals(e.pkg) && SpamMarks.sender(m.title).equals(SpamMarks.sender(e.title))
+                : SpamMarks.matches(m, e.pkg, false, e.title, e.text));
+        saveMarks(c, marks);
         Store store = Store.get(c);
         Store.Conv conv = store.conv(e.pkg + "|spam|" + e.id, e.pkg);
         conv.title = e.title;

@@ -102,7 +102,9 @@ public class UpdateActivity extends Activity {
         } else if (st != PackageInstaller.STATUS_SUCCESS) {
             String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             Dbg.d("LatestFirst", "update: install status " + st + " " + msg);
-            Toast.makeText(this, "Update not installed" + (msg == null ? "." : ": " + msg), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, st == PackageInstaller.STATUS_FAILURE_BLOCKED
+                    ? "The phone blocked this update. Allow apps from unverified developers in its settings, then try again."
+                    : "Update not installed" + (msg == null ? "." : ": " + msg), Toast.LENGTH_LONG).show();
         }
         finish();
     }

@@ -56,7 +56,8 @@ class WorkflowTriggerTests(unittest.TestCase):
         text = read("build.yml")
         if text is None:
             self.skipTest("no build.yml")
-        self.assertIn("if: " + GUARD, job_block(text, "tools"))
+        for job in ("build", "tools"):   # the job's own `if:`, not a step's
+            self.assertRegex(job_block(text, job), r"(?m)^    if: %s$" % re.escape(GUARD), job)
         step = re.search(r"- name: Unit tests.*\n\s+if: (.*)\n", text)
         self.assertIsNotNone(step)
         self.assertEqual(step.group(1).strip(), GUARD)

@@ -25,7 +25,7 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 
 /**
- * Updates from the phone itself, with no PC (owner, 25 Dec 2026: "never I have to connect again to update").
+ * Updates from the phone itself, with no PC.
  *
  * Builds are kept as releases of the private repo (BuildConfig.UPDATE_REPO): tag "lf23", file "lf23.apk"
  * (kit/release_update.sh puts them there). Once a day, when the screen comes on, the app reads the release list

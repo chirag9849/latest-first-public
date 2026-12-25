@@ -952,6 +952,75 @@ class HistoryTests(Base):
         self.assertNotIn("EMAIL", env)
 
 
+class ExecutableBitTests(Base):
+    """Scripts the private repo marks 100755 stay 100755 in the public repo, also from Windows (core.filemode=false,
+    forced here for every repo the tool makes, so these tests mean the same on Linux)."""
+    SCRIPT = "#!/bin/sh\necho hi\n"
+
+    def setUp(self):
+        super().setUp()
+        env = mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.filemode",
+                                           "GIT_CONFIG_VALUE_0": "false"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.write("kit/run.sh", self.SCRIPT)
+        self.write("hidden.sh", self.SCRIPT)   # executable, but left out of the copy
+        self.write(".publicignore", "PROGRESS.md\nhidden.sh\n.publiccheck\n.publicignore\n")
+        sh(self.dir, "git", "add", "-A")
+        sh(self.dir, "git", "update-index", "--chmod=+x", "--", "kit/run.sh", "hidden.sh")
+        self.commit()
+
+    def modes(self, repo):
+        """{path: mode} from `git ls-files -s`."""
+        rows = [line.split("\t", 1) for line in sh(repo, "git", "ls-files", "-s").splitlines()]
+        return {path: info.split()[0] for info, path in rows}
+
+    def public_modes(self, bare):
+        work = tempfile.mkdtemp(prefix="ppmode_")
+        self.addCleanup(shutil.rmtree, work, True)
+        sh(work, "git", "clone", "-q", bare, "c")
+        return self.modes(os.path.join(work, "c"))
+
+    def assert_modes(self, got):
+        self.assertEqual(got, {"README.md": "100644", "app.py": "100644", "kit/run.sh": "100755"})
+
+    def test_first_publish_keeps_the_bit(self):
+        seen = []
+
+        class Created(CleanLeaks):
+            def __call__(runner, cmd, cwd=None, timeout=300):
+                if cmd[:3] == ["gh", "repo", "create"]:
+                    seen.append(self.modes(cwd))
+                    self.assertEqual(sh(cwd, "git", "status", "--porcelain"), "")   # committed, not only staged
+                return super().__call__(cmd, cwd=cwd, timeout=timeout)
+        rc, text, _ = self.go(["--publish"], runner=Created())
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(len(seen), 1)
+        self.assert_modes(seen[0])
+
+    def test_fresh_history_keeps_the_bit(self):
+        bare = self.public_repo([({"old.txt": "old\n"}, "Public release from abc", BOTW)])
+        rc, text, _ = self.go(["--fresh-history", "--public-url", bare], runner=CleanLeaks())
+        self.assertEqual(rc, 0, text)
+        self.assert_modes(self.public_modes(bare))
+
+    def test_update_adds_a_missing_bit_then_has_nothing_to_push(self):
+        # The same files as the copy, all 100644: what an earlier publish from Windows left behind.
+        bare = self.public_repo([({"README.md": "hello\n", "app.py": "print('hi')\n", "kit/run.sh": self.SCRIPT},
+                                  "Public release from abc", BOTW)])
+        self.assertEqual(self.public_modes(bare)["kit/run.sh"], "100644")
+        rc, text, _ = self.go(["--publish", "--public-url", bare], runner=CleanLeaks())
+        self.assertEqual(rc, 0, text)
+        self.assertIn("with one new commit", text)
+        self.assertEqual(sh(bare, "git", "rev-list", "--count", "main").strip(), "2")
+        self.assert_modes(self.public_modes(bare))
+        rc, text, r = self.go(["--publish", "--public-url", bare], runner=CleanLeaks())
+        self.assertEqual(rc, 0, text)
+        self.assertIn("already matches, nothing to push", text)
+        self.assertEqual(sh(bare, "git", "rev-list", "--count", "main").strip(), "2")
+        self.assertEqual([c for c in r.calls if c[:2] == ["git", "push"]], [])
+
+
 class CloudTests(Base):
     def test_cloud_chat_may_only_dry_run(self):
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}):

@@ -31,7 +31,9 @@ final class Store {
     static final long MSG_TTL = 14L * 24 * 60 * 60 * 1000;
     /** Same for ordinary (non-chat) notifications, matched on title + text. */
     static final long NOTIF_TTL = 12L * 60 * 60 * 1000;
-    private static final int MAX_SEEN = 4000;
+    /** The same with the app's own time too: that very notification, not just the same words. */
+    static final long EVENT_TTL = 72L * 60 * 60 * 1000;
+    private static final int MAX_SEEN = 6000;
     private static final int MAX_MSGS = 25;
 
     /** Off by default: calls, SMS/OTP, clocks and core system apps stay with the phone. */
@@ -271,10 +273,55 @@ final class Store {
         return true;
     }
 
+    /** One notification at the time its app gave it: the same words with a later time are a new event. */
+    static String eventId(String id, long time) {
+        return id + "@" + time;
+    }
+
     /** You cleared this one message with its "x": it must not come back when the app re-posts. */
     void markCleared(String msgId) {
-        markSeen("x|" + msgId, clearTtl(msgId));
+        putCleared(msgId, 0);
         saveSeen();
+    }
+
+    void markCleared(Msg m) {
+        putCleared(m.id, m.time);
+        saveSeen();
+    }
+
+    private void putCleared(String msgId, long time) {
+        long now = System.currentTimeMillis();
+        seen.put("x|" + msgId, now + clearTtl(msgId));
+        if (time > 0 && msgId.startsWith("n|")) seen.put("x|" + eventId(msgId, time), now + EVENT_TTL);
+        seenDirty = true;
+    }
+
+    /** When you last cleared a notification with these words; 0 if you didn't. */
+    long clearedAt(String msgId) {
+        Long exp = seen.get("x|" + msgId);
+        return exp == null ? 0 : exp - clearTtl(msgId);
+    }
+
+    /** The same words mean something new now (see Fresh.newEvent): neither seen nor cleared any more. */
+    void forget(String msgId) {
+        seen.remove("x|" + msgId);
+        seen.remove(msgId);
+        seenDirty = true;
+    }
+
+    /** A notification of this group came with real content, so a header left alone is only a leftover. */
+    void noteGroup(String groupKey) {
+        String k = "g|" + groupKey.hashCode();
+        long now = System.currentTimeMillis();
+        Long exp = seen.get(k);
+        if (exp != null && exp > now + MSG_TTL / 2) return;
+        seen.put(k, now + MSG_TTL);
+        seenDirty = true;
+    }
+
+    boolean groupSeen(String groupKey) {
+        Long exp = seen.get("g|" + groupKey.hashCode());
+        return exp != null && exp > System.currentTimeMillis();
     }
 
     /** Plain notifications are known by their text only: a same-text one tomorrow is new again. */
@@ -284,13 +331,8 @@ final class Store {
 
     /** You dismissed these: they go, and an app re-sending them can't bring them back. */
     void clearConvs(java.util.Collection<Conv> list) {
-        long now = System.currentTimeMillis();
         for (Conv c : new ArrayList<>(list)) {
-            for (Msg m : c.msgs) {
-                if (m.id == null) continue;
-                seen.put("x|" + m.id, now + clearTtl(m.id));
-                seenDirty = true;
-            }
+            for (Msg m : c.msgs) if (m.id != null) putCleared(m.id, m.time);
             convs.remove(c.key);
         }
         saveSeen();
@@ -366,14 +408,6 @@ final class Store {
 
     void setClearOnOpen(boolean on) {
         prefs.edit().putBoolean("clear_on_open", on).apply();
-    }
-
-    boolean tapToPeek() {
-        return prefs.getBoolean("tap_to_peek", false);
-    }
-
-    void setTapToPeek(boolean on) {
-        prefs.edit().putBoolean("tap_to_peek", on).apply();
     }
 
     boolean isMirrored(Context c, String pkg) {

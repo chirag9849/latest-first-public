@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The regular "is Latest First still working?" look (Watch) goes on after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
@@ -78,6 +80,17 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:label="Spam (skipped)" />
+
+        <activity
+            android:name=".HistoryActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="Search your notifications" />
+
+        <service
+            android:name=".Watch"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <activity
             android:name=".UpdateActivity"

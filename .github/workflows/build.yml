@@ -1,5 +1,5 @@
 ﻿name: Build APK
-# Only on code pushes to main (about 3 billed minutes) or by hand. Notes and docs pushes run nothing.
+# Code pushes to main or by hand. Notes and docs pushes run nothing; on the private repo a push skips the job.
 on:
   push:
     branches: [main]
@@ -25,6 +25,9 @@ concurrency:
 
 jobs:
   build:
+    # The private repo's Actions minutes are used up, so GitHub refuses to start the job (red run and an email).
+    # Skipped, not failed, on private pushes; still runs by hand and on the public repo.
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

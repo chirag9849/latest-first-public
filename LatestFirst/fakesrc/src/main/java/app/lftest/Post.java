@@ -25,7 +25,11 @@ import org.json.JSONObject;
  *   am broadcast -n <pkg>/app.lftest.Post --es cmd <cmd> ...
  * cmd chat     --es chat C --es sender S --es text T [--ez group true] [--ez nonew true] [--ez nohist true]
  *              (every post re-sends the chat's whole unread history, like WhatsApp; nonew = re-post only)
- * cmd news     --es title T --es text X [--ei id N] [--ez pic true]
+ *              [--ez edit true] = T replaces the text of the last stored message (same time, same sender)
+ * cmd news     --es title T --es text X [--ei id N] [--ez pic true] [--el when MS] [--ez once true]
+ *              (when = the event's own time, default now; once = setOnlyAlertOnce)
+ * cmd quiet    [--es title T] [--es text X] [--ei id N] [--el when MS]   (on a silent channel)
+ * cmd summary  --es title T --es text X [--ei id N]   (a group header with no children)
  * cmd live     --ei id N --es text X           (same id, new text each time = a status counter)
  * cmd ongoing  --ei id N --es text X
  * cmd progress --ei id N --ei p 0..100
@@ -58,18 +62,29 @@ public class Post extends BroadcastReceiver {
                     nm.cancelAll();
                     p.edit().clear().commit();
                     break;
-                case "chat":
+                case "chat": {
+                    boolean edit = in.getBooleanExtra("edit", false); // the sender corrects the last message
+                    if (edit) editLast(p, in.getStringExtra("chat"), in.getStringExtra("text"));
                     postChat(ctx, nm, p, in.getStringExtra("chat"), in.getStringExtra("sender"), in.getStringExtra("text"),
-                            in.getBooleanExtra("group", false), in.getBooleanExtra("nonew", false), in.getBooleanExtra("nohist", false));
+                            in.getBooleanExtra("group", false), edit || in.getBooleanExtra("nonew", false),
+                            in.getBooleanExtra("nohist", false));
                     break;
+                }
                 case "news":
                     postNews(ctx, nm, in.getStringExtra("title"), in.getStringExtra("text"),
-                            in.getIntExtra("id", 0), in.getBooleanExtra("pic", true));
+                            in.getIntExtra("id", 0), in.getBooleanExtra("pic", true),
+                            in.getLongExtra("when", System.currentTimeMillis()), in.getBooleanExtra("once", false));
                     break;
                 case "quiet": // an ordinary notification on a silent (low) channel
                     nm.notify(in.getIntExtra("id", 555), base(ctx, "status").setContentTitle(in.hasExtra("title") ? in.getStringExtra("title") : "Quiet promo")
                             .setContentText(in.hasExtra("text") ? in.getStringExtra("text") : "Silent channel item")
-                            .setContentIntent(open(ctx, "quiet", 555)).setAutoCancel(true).build());
+                            .setContentIntent(open(ctx, "quiet", 555)).setAutoCancel(true)
+                            .setWhen(in.getLongExtra("when", System.currentTimeMillis())).build());
+                    break;
+                case "summary": // a group header on its own, carrying the only copy of its text
+                    nm.notify(in.getIntExtra("id", 4646), base(ctx, "msg").setContentTitle(in.getStringExtra("title"))
+                            .setContentText(in.getStringExtra("text")).setGroup("lone").setGroupSummary(true)
+                            .setContentIntent(open(ctx, "summary", 4646)).setAutoCancel(true).build());
                     break;
                 case "samekey": // one id reused for different headlines, each one buzzing
                     nm.notify(4343, base(ctx, "msg").setContentTitle("Breaking")
@@ -208,7 +223,16 @@ public class Post extends BroadcastReceiver {
         nm.notify(1, sum);
     }
 
-    private static void postNews(Context ctx, NotificationManager nm, String title, String text, int id, boolean pic) {
+    /** The newest stored message gets new text; its time and sender stay, as with "edit" in a chat app. */
+    static synchronized void editLast(SharedPreferences p, String chat, String text) throws Exception {
+        if (chat == null) chat = "Test chat";
+        JSONArray hist = new JSONArray(p.getString("chat:" + chat, "[]"));
+        hist.getJSONObject(hist.length() - 1).put("t", text);
+        p.edit().putString("chat:" + chat, hist.toString()).commit();
+    }
+
+    private static void postNews(Context ctx, NotificationManager nm, String title, String text, int id, boolean pic,
+                                 long when, boolean once) {
         if (title == null) title = "Headline";
         if (text == null) text = "Story text";
         if (id == 0) id = (title + text).hashCode();
@@ -218,7 +242,9 @@ public class Post extends BroadcastReceiver {
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open(ctx, "article:" + title, id))
-                .setAutoCancel(true);
+                .setAutoCancel(true)
+                .setWhen(when)
+                .setOnlyAlertOnce(once);
         if (pic) {
             Bitmap bm = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
             new Canvas(bm).drawColor(0xFF2E7D32);

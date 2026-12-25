@@ -338,6 +338,16 @@ final class SpamRules {
         return ad != null ? new Verdict(10, ad) : v;
     }
 
+    /** A code, money moved, a booking, something due...: for {@link SpamMarks}, which never hides one. */
+    static boolean guarded(String title, String text) {
+        return GUARD.matcher((title + "\n" + text).toLowerCase(Locale.ROOT)).find();
+    }
+
+    /** A picture, a file or only emoji: nothing to compare. */
+    static boolean wordless(String text) {
+        return PLACEHOLDER.matcher(text.trim()).matches();
+    }
+
     /** No news words and not an alert you set yourself (Moneycontrol / ET repeat trial). */
     static boolean noNews(String title, String text) {
         String all = ((title == null ? "" : title) + "\n" + (text == null ? "" : text)).toLowerCase(Locale.ROOT);

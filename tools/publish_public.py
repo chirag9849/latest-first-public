@@ -1152,6 +1152,21 @@ def apply_overlay(repo, dest):
     return sorted(done)
 
 
+def executable_paths(run, repo):
+    """Paths the private repo records as executable (mode 100755)."""
+    entries = git(run, repo, "ls-files", "-s", "-z").split("\0")
+    return [e.split("\t", 1)[1] for e in entries if e.startswith("100755 ")]
+
+
+def mark_executable(run, copy_dir, paths):
+    """Set the executable bit in the copy's index, after `git add -A`: a copy made on Windows has no file modes, so
+    git would store every script as 100644."""
+    staged = set(git(run, copy_dir, "ls-files", "-z").split("\0"))
+    have = [p for p in paths if p in staged]
+    if have:
+        git(run, copy_dir, "update-index", "--chmod=+x", "--", *have)
+
+
 def public_name(repo, name, given=None):
     """--public-name, else the first non-comment line of .publicname, else <repo>-public."""
     if given:
@@ -1365,13 +1380,14 @@ def leftovers(run, pub, tmp):
     return lines
 
 
-def publish(run, copy_dir, pub, sha, tmp, fresh=False, can_create=True):
+def publish(run, copy_dir, pub, sha, tmp, fresh=False, can_create=True, executables=()):
     full = pub.full
     if not pub.exists():
         if pub.given_url or not can_create:
             raise Fail("the public repo %s does not exist" % pub.url)
         git(run, copy_dir, "init", "-b", "main")
         git(run, copy_dir, "add", "-A")
+        mark_executable(run, copy_dir, executables)
         git(run, copy_dir, *BOT, "commit", "-m", "Public release from %s" % sha)
         check_author(run, copy_dir)
         rc, out = run(["gh", "repo", "create", full, "--public", "--source", ".",
@@ -1382,6 +1398,7 @@ def publish(run, copy_dir, pub, sha, tmp, fresh=False, can_create=True):
     if fresh:
         git(run, copy_dir, "init", "-b", "main")
         git(run, copy_dir, "add", "-A")
+        mark_executable(run, copy_dir, executables)
         git(run, copy_dir, *BOT, "commit", "-m", "Public release from %s" % sha)
         check_author(run, copy_dir)
         if git(run, copy_dir, "rev-list", "--count", "HEAD").strip() != "1":
@@ -1401,6 +1418,7 @@ def publish(run, copy_dir, pub, sha, tmp, fresh=False, can_create=True):
         s, d = os.path.join(copy_dir, name), os.path.join(clone, name)
         shutil.copytree(s, d, symlinks=True) if os.path.isdir(s) else shutil.copy2(s, d)
     git(run, clone, "add", "-A")
+    mark_executable(run, clone, executables)   # before the check below: a mode-only difference is a change
     if not git(run, clone, "status", "--porcelain").strip():
         return "%s already matches, nothing to push" % full
     git(run, clone, *BOT, "commit", "-m", "Update from %s" % sha)
@@ -1590,7 +1608,8 @@ def _main(a, run, input_fn, out, fetch):
             out("Confirmation did not match. Nothing was published.")
             return 3
         if a.publish or a.fresh_history:
-            out(publish(run, copy_dir, pub, sha, tmp, fresh=a.fresh_history))
+            out(publish(run, copy_dir, pub, sha, tmp, fresh=a.fresh_history,
+                        executables=executable_paths(run, repo)))
         if a.fresh_history:
             left_lines = leftovers(run, pub, tmp)
             out("\nOld history is still reachable through these. Delete them now, then re-create each release:")
